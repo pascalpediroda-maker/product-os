@@ -209,6 +209,14 @@ describe('session rules: the short forms', () => {
     }
   });
 
+  test('names the folder of the build rules, beside the core or in the plugin cache, when the module is on', () => {
+    assert.match(whole(baseConfig({ modules: { support: true, build: true } })), /engineering rules of `pos-build`[^\n]*build[\\/]rules/);
+    assert.doesNotMatch(whole(baseConfig({ modules: { support: true, build: false } })), /engineering rules of/);
+    const p = makeProduct({ config: baseConfig({ modules: { build: true } }), files: { 'cache/pos-core/1/rules/digest.md': 'x', 'cache/pos-build/abc/rules/saas-rules.md': 'x' } });
+    const ctx = contextOf(runHook(SCRIPT, { session_id: 's1', cwd: p.root, source: 'startup', hook_event_name: 'SessionStart' }, { ...p.env, CLAUDE_PLUGIN_ROOT: join(p.root, 'cache', 'pos-core', '1') }));
+    assert.match(ctx, /pos-build[\\/]abc[\\/]rules/);
+  });
+
   test('every rule file it names exists, and every rule number has a home in the index', () => {
     for (const [, name] of rulesOf('digest.md').matchAll(/`([a-z-]+\.md)`/g)) assert.ok(existsSync(join(PLUGIN, 'rules', name)), name);
     const index = [...rulesOf('collaboration.md').matchAll(/^\| (\d+) \| .* \| `([a-z-]+\.md)` \|$/gm)];

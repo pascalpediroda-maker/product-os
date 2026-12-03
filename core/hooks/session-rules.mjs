@@ -30,7 +30,7 @@
 // repository that did not adopt the OS gets no text from it.
 
 import {
-  appendFileSync, mkdirSync, readFileSync, renameSync, statSync,
+  appendFileSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -117,6 +117,27 @@ function rulesDir() {
   return root ? join(toNative(root), 'rules') : null;
 }
 
+// The rules folder of the build plugin, which other plugins' skills cite. A plugin does not
+// know another one's folder, so it is looked for beside this one: the marketplace folder
+// (../build), or the plugin cache (../../pos-build/<version>, the newest).
+function buildRulesDir() {
+  const root = process.env.CLAUDE_PLUGIN_ROOT;
+  if (!root) return null;
+  const here = toNative(root);
+  const candidates = [join(here, '..', 'build', 'rules')];
+  const cache = join(here, '..', '..', 'pos-build');
+  try {
+    const versions = readdirSync(cache)
+      .map((v) => ({ v, at: statSync(join(cache, v)).mtimeMs }))
+      .sort((a, b) => b.at - a.at);
+    for (const { v } of versions) candidates.push(join(cache, v, 'rules'));
+  } catch { /* not a cache layout */ }
+  for (const dir of candidates) {
+    try { if (statSync(join(dir, 'saas-rules.md')).isFile()) return resolve(dir); } catch { /* not there */ }
+  }
+  return null;
+}
+
 function digest(config) {
   const name = text(config.product?.name, 'this product');
   const support = config.modules?.support === true;
@@ -173,6 +194,8 @@ function digest(config) {
       + 'it. Two exceptions: a choice the owner recorded under a "Product OS" heading in CLAUDE.md wins, and '
       + 'the owner\'s word in this conversation wins over everything.',
   ];
+  const build = config.modules?.build === true ? buildRulesDir() : null;
+  if (build) lines.push('', `The engineering rules of \`pos-build\` (codes S, AI and T) are in \`${build}\`.`);
   return [lines.join('\n'), shortForms(rules)].filter(Boolean).join('\n\n');
 }
 
