@@ -7,11 +7,12 @@
     "pos-support": ["release.md"],
     "pos-user-activity-report": ["usage.md"],
     "pos-kb-article": ["writing.md"],
-    "pos-opportunity": ["product-design.md", "usage.md"],
-    "pos-prd": ["product-design.md"],
+    "pos-opportunity": ["product-design.md", "usage.md", "delegation.md"],
+    "pos-prd": ["product-design.md", "delegation.md"],
     "pos-mockup": ["product-design.md"],
+    "pos-meeting-notes": ["usage.md"],
     "pos-gtm": ["people-and-costs.md", "product-design.md", "writing.md"],
-    "pos-campaign": ["people-and-costs.md", "writing.md"],
+    "pos-campaign": ["people-and-costs.md", "writing.md", "delegation.md"],
     "pos-social-visual": ["writing.md"]
   },
   "commands": [

@@ -28,7 +28,7 @@ It guarantees three things:
 | `pos-tool-conventions` | `skills/pos-tool-conventions/` | how to use each connected tool without breaking anything, one reference per tool, every fact checked on the vendor's documentation |
 | `pos-orient` | `skills/pos-orient/` | where things stand, re-read from what is written and from git, never recalled |
 | `pos-handoff` | `skills/pos-handoff/` | a handoff that starts with the reading order and carries state, not story |
-| `pos-domain` | `skills/pos-domain/`, `agents/unit-*.md` | a new unit of the trade enters as data: analyse, integrate, calibrate, activate |
+| `pos-domain` | `skills/pos-domain/` (its analysis guide in `references/`), `agents/unit-*.md` | a new unit of the trade enters as data: analyse, integrate, calibrate, activate |
 
 ## Function plugins
 
@@ -36,7 +36,10 @@ Installed on top of the core, from the same marketplace, each switched on by its
 
 | Plugin | Function | What it carries |
 |---|---|---|
-| `pos-support` | Customer Support & Success (`modules.support`) | the fix backlog base and its schema (`pos-fix-backlog`), the bug kill session that empties it into a minor fix release (`pos-bug-kill`), the Support pivot |
+| `pos-build` | Build, design, quality, release (`modules.build`) | the `/pos-build` router, the team of a feature, the audit, the mockup, the engineering rules, the Build pivot |
+| `pos-discovery` | Discovery (`modules.discovery`) | the `/pos-opportunity` router, the PRD, the meeting notes, the roadmap review, the Discovery pivot |
+| `pos-support` | Customer Support & Success (`modules.support`) | the `/pos-support` router, the fix backlog base and its schema (`pos-fix-backlog`), one bug or a whole backlog fixed (`pos-bug-kill`), the help center, the activity report, the Support pivot |
+| `pos-gtm` | Go-to-market (`modules.gtm`) | the `/pos-gtm` router, the campaigns, the marketing library, the GTM pivot |
 
 ## Fill these first
 

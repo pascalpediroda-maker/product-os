@@ -35,7 +35,7 @@ handoffs). To know where the product is in its path and which router comes next:
 
 | You want to | Skill or agent |
 |---|---|
-| a feature with the full team | `/pos-dev`, guided by `dev-lead` (read, never spawned) |
+| a feature with the full team | `/pos-dev`, whose lead is the session itself |
 | check a table's access policies, both ways | `/pos-check-rls` |
 | close a step: tests, interface gate, risk card before a push, commit, report | `/pos-post-impl-checklist` |
 | audit the code on seven axes | `/pos-audit` |
@@ -45,7 +45,6 @@ handoffs). To know where the product is in its path and which router comes next:
 | routes, server logic, LLM calls | `backend-dev` |
 | screens and components | `frontend-dev` |
 | end-to-end tests | `qa-engineer` |
-| infrastructure, security, cost, deployment | `devsecops` |
 | the product's AI agents | `ai-engineer` |
 | the pattern of a structural interface choice, and the review of its mockup | `prd-ux` |
 | one audit axis each: security, architecture, code quality, performance, tests, interface, AI | `audit-security`, `audit-architecture`, `audit-code-quality`, `audit-performance`, `audit-tests`, `audit-ui`, `audit-ai` |
@@ -54,27 +53,30 @@ handoffs). To know where the product is in its path and which router comes next:
 
 | You want to | Skill or agent |
 |---|---|
-| a full PRD, five perspectives that converge, written into the opportunity's FO(E)CUSED page | `/pos-prd`, guided by `prd-facilitator` (read, never spawned) |
+| a full PRD, up to five perspectives that converge, chosen by the subject, written into the opportunity's FO(E)CUSED page | `/pos-prd`, whose facilitator is the session itself |
 | assess an opportunity or a strategy in one page | `/pos-strategy` |
-| write up a meeting into the feedback base, linked to the opportunities, bugs and contacts it touches, with the recap email | `/pos-meeting-notes` |
+| write up a meeting, with or without a transcript (a recording is transcribed on the machine first), into the feedback base, linked to the opportunities, bugs and contacts it touches, with the recap email | `/pos-meeting-notes` |
 | review the roadmap: statuses against what is shipped, priorities against the objectives, duplicates | `/pos-roadmap-review` |
-| transcribe a recording on the machine | `/pos-meeting-transcript` |
 | the perspectives of a PRD: product, tech, voice of the customer, GTM | `prd-pm`, `prd-tech`, `prd-voc`, `prd-gtm` (and `prd-ux` from `pos-build`) |
 
-`/pos-opportunity` sizes a subject: a tiny one goes straight to `/pos-build`, a medium or big one to
-`/pos-prd`. FO(E)CUSED is the life cycle of an opportunity, from the problem to the specs:
+`/pos-opportunity` frames and sizes a subject, then recommends: a tiny one goes straight to
+`/pos-build`, a medium or big one to `/pos-prd`. It launches neither. FO(E)CUSED, whose method lives in
+`/pos-opportunity`, is the life cycle of an opportunity, from the problem to the specs:
 *Discovery Discipline* (Tristan Charvillat, Rémi Guyot, Thiga) combined with Continuous Discovery
 (Teresa Torres), with an Explore step added before the claim.
 
 ### `/pos-support`: customers and bugs
 
+The router names the signal in one sentence and starts the skill that handles it, in the same turn. It
+fixes nothing itself.
+
 | You want to | Skill or agent |
 |---|---|
 | file a bug that will not be fixed now | `/pos-fix-backlog` |
-| fix the backlog one entry at a time, shipped together as a fix release | `/pos-bug-kill` |
+| fix one bug, or empty the backlog one entry at a time, shipped together as a fix release | `/pos-bug-kill` |
 | write or update a help center article | `/pos-kb-article` |
-| see who signed up lately and how they use the product | `/pos-user-activity-report` |
-| fix: the build agents of the bug's kind | from `pos-build` |
+| see how a person or a customer uses the product, or who signed up lately | `/pos-user-activity-report` |
+| fix: the build agents of the bug's kind, launched by `/pos-bug-kill` | from `pos-build` |
 
 A missing function is not support: if it never worked, it goes to `/pos-build`.
 
@@ -82,10 +84,10 @@ A missing function is not support: if it never worked, it goes to `/pos-build`.
 
 | You want to | Skill or agent |
 |---|---|
-| a state of play and three priorities for the week (coach mode) | `/pos-gtm` |
-| execute: copy, sequences, pricing, SEO, referral... | the marketing library, routed by `/pos-gtm` |
+| the pipeline in figures, what to do next and when | `/pos-gtm` |
+| produce: copy, sequences, pricing, SEO, referral... | the marketing library, routed by `/pos-gtm` |
 | run the campaigns: the batch of the day, a mail of the sequence, the follow-up, the reminders | `/pos-campaign` |
-| persona avatars that read a text as the target would | built by `/pos-gtm` from the GTM pivot, agents in the product's `.claude/agents/` |
+| a reader who reacts to a text as the target would | the `avatar` agent, one launch per persona sheet of `<memory.dir>/gtm/avatars/`, sheets written by `/pos-gtm` |
 | visuals and product videos for posts | `/pos-social-visual` |
 | a product-shaped topic | `/pos-opportunity` |
 
@@ -116,9 +118,10 @@ step 1.
 | `/pos-domain` | integrate a unit of the users' trade (section 3), with its four analysts |
 | `pos-tool-conventions` | how to use Notion, Supabase, Amplitude, Gmail, Easypanel without breaking anything; read by the other skills, never typed |
 
-Hooks that apply in every session: the session rules (bugs, pushes, memory), the reading gate, the
-guards on destructive git commands and deletions, and, with `pos-build`, the guard on heavy SQL
-against production.
+Hooks that apply in every session: the session rules (bugs, pushes, memory, the short forms of the
+rules), the reading gate (a skill, called or typed, acts after its readings; a code area after the memory
+that describes it; a push after the release rules), the command guard, the guards on destructive git
+commands and deletions, and, with `pos-build`, the guard on heavy SQL against production.
 
 ## 5. What stays out of the OS
 
