@@ -1,6 +1,6 @@
 import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -714,5 +714,125 @@ describe('reading gate: code areas', () => {
     assert.equal(s.tool('Edit', { file_path: p.mem('archi-billing.md') }).json, null);
     assert.equal(s.tool('Bash', { command: "cat > n.md <<'EOF'\nsee src/billing/a.ts\nEOF\nls" }).json, null);
     assert.equal(s.tool('Read', file(p, 'src/ghost/a.ts')).json, null);
+  });
+});
+
+describe('reading gate: the points of the independent review', () => {
+  const PLUGIN = join(HOOKS_DIR, '..');
+  const withPlugin = (p) => ({ ...p.env, CLAUDE_PLUGIN_ROOT: PLUGIN });
+  const raw = (p, env, over) => runHook(SCRIPT, { session_id: 'r', cwd: p.root, hook_event_name: 'PreToolUse', ...over }, env ?? p.env);
+
+  test('a file already in context but unknown to the log counts when Read says unchanged', () => {
+    const p = makeProduct({ config: config(), memory: MEMORY });
+    const s = session(p);
+    s.skill('build');
+    s.read(p.mem('architecture.md'), { type: 'file_unchanged' });
+    s.read(p.mem('archi-billing.md'), { type: 'file_unchanged' });
+    assert.equal(s.tool('Bash').json, null);
+  });
+
+  test('a session left open for days keeps its readings', () => {
+    const p = makeProduct({ config: config(), memory: MEMORY });
+    const s = session(p, 'old');
+    s.read(p.mem('architecture.md'));
+    s.read(p.mem('archi-billing.md'));
+    const log = join(p.data, 'reading-gate', 'old.reads');
+    const past = new Date(Date.now() - 3 * 24 * 3600 * 1000);
+    utimesSync(log, past, past);
+    s.skill('build');
+    assert.equal(s.tool('Bash').json, null);
+  });
+
+  test('a second skill adds to what the first one required', () => {
+    const p = makeProduct({ config: config({ skills: { build: { require: ['archi-billing.md'] }, close: { require: ['reference-style.md'] } } }), memory: MEMORY });
+    const s = session(p);
+    s.skill('build');
+    s.skill('close');
+    s.read(p.mem('architecture.md'));
+    s.read(p.mem('reference-style.md'));
+    const r = s.tool('Bash');
+    assert.equal(decisionOf(r), 'deny');
+    assert.match(reasonOf(r), /archi-billing\.md/);
+    s.read(p.mem('archi-billing.md'));
+    assert.equal(s.tool('Bash').json, null);
+  });
+
+  test('a schema change waits like a query', () => {
+    const p = makeProduct({ config: config(), memory: MEMORY });
+    const s = session(p);
+    s.skill('build');
+    assert.equal(decisionOf(s.tool('mcp__supabase__apply_migration', { query: 'alter table x' })), 'deny');
+    const hooks = readFileSync(join(HOOKS_DIR, 'hooks.json'), 'utf8');
+    assert.match(hooks, /apply_migration/);
+  });
+
+  test('code areas hold in a worktree under .claude, never on the memory they ask for', () => {
+    const c = config({ skills: {} });
+    c.memory.dir = 'docs/memory';
+    c.reading_gate.areas = [{ name: 'Billing', match: ['billing'], require: ['billing.md'] }];
+    const p = makeProduct({ config: c, files: { 'docs/memory/billing.md': 'x' } });
+    const s = session(p);
+    assert.equal(s.tool('Read', { file_path: join(p.root, 'docs', 'memory', 'billing.md') }).json, null);
+    assert.equal(decisionOf(s.tool('Edit', { file_path: join(p.root, '.claude', 'worktrees', 'w', 'src', 'billing', 'a.ts') })), 'deny');
+    assert.equal(s.tool('Edit', { file_path: join(p.root, '.claude', 'plans', 'billing.md') }).json, null);
+    s.read(join(p.root, 'docs', 'memory', 'billing.md'));
+    assert.equal(s.tool('Edit', { file_path: join(p.root, '.claude', 'worktrees', 'w', 'src', 'billing', 'a.ts') }).json, null);
+  });
+
+  test('a compaction or a clear forgets the readings; a resume does not', () => {
+    const p = makeProduct({ config: config(), memory: MEMORY });
+    const s = session(p, 'r');
+    const readAll = () => { s.read(p.mem('architecture.md')); s.read(p.mem('archi-billing.md')); };
+    readAll();
+    runHook(SCRIPT, { session_id: 'r', cwd: p.root, hook_event_name: 'SessionStart', source: 'resume' }, p.env);
+    s.skill('build');
+    assert.equal(s.tool('Bash').json, null);
+    runHook(SCRIPT, { session_id: 'r', cwd: p.root, hook_event_name: 'SessionStart', source: 'compact' }, p.env);
+    s.skill('build');
+    assert.equal(decisionOf(s.tool('Bash')), 'deny');
+    readAll();
+    assert.equal(s.tool('Bash').json, null);
+  });
+
+  test('the gate of the session never stops an agent, and an agent opens nothing for the session', () => {
+    const p = makeProduct({ config: config(), memory: MEMORY });
+    const s = session(p, 'r');
+    s.skill('build');
+    assert.equal(raw(p, null, { agent_id: 'a1', tool_name: 'Edit', tool_input: { file_path: join(p.root, 'a.txt') } }).json, null);
+    for (const f of ['architecture.md', 'archi-billing.md']) {
+      runHook(SCRIPT, { session_id: 'r', agent_id: 'a1', cwd: p.root, hook_event_name: 'PostToolUse', tool_name: 'Read', tool_input: { file_path: p.mem(f) }, tool_response: {} }, p.env);
+    }
+    assert.equal(decisionOf(s.tool('Bash')), 'deny');
+  });
+
+  test('an agent still needs the memory of the area it touches, and its own reading counts for it', () => {
+    const c = config({ skills: {} });
+    c.reading_gate.areas = [{ name: 'Billing', match: ['/src/billing/'], require: ['archi-billing.md'] }];
+    const p = makeProduct({ config: c, memory: MEMORY });
+    const edit = { agent_id: 'a1', tool_name: 'Edit', tool_input: { file_path: join(p.root, 'src', 'billing', 'a.ts') } };
+    assert.equal(decisionOf(raw(p, null, edit)), 'deny');
+    runHook(SCRIPT, { session_id: 'r', agent_id: 'a1', cwd: p.root, hook_event_name: 'PostToolUse', tool_name: 'Read', tool_input: { file_path: p.mem('archi-billing.md') }, tool_response: {} }, p.env);
+    assert.equal(raw(p, null, edit).json, null);
+  });
+
+  test('rule files do not fill the floor of memory files', () => {
+    const p = makeProduct({ config: config({ skills: { 'pos-support': { require: [], min_reads: 3 } } }), memory: MEMORY });
+    const s = session(p, 'floor', withPlugin(p));
+    s.skill('pos-support');
+    s.read(p.mem('architecture.md'));
+    for (const r of ['release.md', 'usage.md', 'writing.md']) s.read(join(PLUGIN, 'rules', r));
+    assert.equal(decisionOf(s.tool('Bash')), 'deny');
+    s.read(p.mem('MEMORY.md'));
+    s.read(p.mem('reference-style.md'));
+    assert.equal(s.tool('Bash').json, null);
+  });
+
+  test('the push rules see every form of the command, not a message that quotes it', () => {
+    const p = makeProduct({ config: config({ skills: {} }), memory: MEMORY });
+    const s = session(p, 'forms', withPlugin(p));
+    for (const c of ['if ($?) { git push }', '(git push origin main)', '  git push', 'git --no-pager push', 'git -C "C:/a b" push']) {
+      assert.equal(decisionOf(s.tool('PowerShell', { command: c })), 'deny', c);
+    }
+    assert.equal(s.tool('Bash', { command: 'git commit -m "a; git push later"' }).json, null);
   });
 });

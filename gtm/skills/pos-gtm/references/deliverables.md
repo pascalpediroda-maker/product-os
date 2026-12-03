@@ -26,7 +26,7 @@ brought is invented (principle 10).
 
 | Missing | What the skill does |
 |---|---|
-| The GTM pivot | no production. Proposes to copy `${CLAUDE_PLUGIN_ROOT}/templates/product_gtm_context.md` to `<pivots.dir>/product_gtm_context.md` and to draft it with the method of the library's `product-marketing-context` (codebase, site, bases), written on the owner's go |
+| The GTM pivot | no production. Proposes to copy `../../../templates/product_gtm_context.md` (from this file) to `<pivots.dir>/product_gtm_context.md` and to draft it with the method of the library's `product-marketing-context` (codebase, site, bases), written on the owner's go |
 | A section of the pivot | named; never filled from memory |
 | `databases.crm` empty | no deals in the state of play |
 | `databases.feedback` empty | verbatims come from section 5 only |

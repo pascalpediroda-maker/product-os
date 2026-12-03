@@ -25,15 +25,15 @@ appendix "Canonical sources", which names the places this skill uses.
 
 ## Readings at launch (in this order, nothing else before)
 
-1. **The handoff of the wave in progress** (appendix; found by `pos-orient`): state of the campaigns,
-   sending tool IDs, names of the sheets, coming reminders, debts.
-2. **The prospecting master plan** and the annex of the current month: calendar, volume per day,
-   checkpoints.
-3. **The sequence texts** (appendix): the version in force of each mail, and the follow-up procedure
-   of the sending tool.
-4. The core rules files the reading gate requires (real people, writing), then **the GTM pivot in
-   full**, the persona sheets of section 2 included. A skill that read only "the sections named" wrote
+1. The core rules files the reading gate requires (real people, writing, agents), then **the GTM pivot
+   in full**, the persona sheets of section 2 included. A skill that read only "the sections named" wrote
    mails without knowing the personas.
+2. **The handoff of the wave in progress** (appendix; found by `pos-orient`): state of the campaigns,
+   sending tool IDs, names of the sheets, coming reminders, debts.
+3. **The prospecting master plan** and the annex of the current month: calendar, volume per day,
+   checkpoints.
+4. **The sequence texts** (appendix): the version in force of each mail, and the follow-up procedure
+   of the sending tool.
 
 **Before preparing a batch: section 12, "Channels open today".** It says which channel carries the
 batch, and wins over an older plan.

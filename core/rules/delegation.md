@@ -14,6 +14,8 @@ how long they had been talking to it.
 - When a task splits into independent lots, delegate them in parallel, in one message, with the
   shared contract defined. Ask first only when delegation carries an unusual cost or touches sensitive
   data.
+- A mechanical task (search, rename, capture, run a script) takes a smaller model. Anything that writes
+  product code, judges or reviews takes the session's model. Agents do not pin one: the launch decides.
 - Choose direct work or delegation on the real scope (size, zone, how critical the polish is), not
   on a past failure.
 - Keep the plan, the briefs and the review in the main session. Delegate the application of a design

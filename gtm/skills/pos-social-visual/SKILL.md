@@ -92,8 +92,8 @@ A visual is seen at the size of a phone thumbnail. "Readable when zoomed" is unr
   source line 28 to 30 px. Below that, it is not published. Observed: a 26 px title and 20 px captions,
   "the text is 20 times too small".
 - **Air between blocks.** Fewer words, bigger, more line spacing. One slide carries ONE idea.
-- **Every slide is understood on its own**, read out of the post's context. "Your scientific
-  references", not "your references". Same rule for the title of the uploaded PDF.
+- **Every slide is understood on its own**, read out of the post's context. "Your customers'
+  interviews", not "your interviews". Same rule for the title of the uploaded PDF.
 - **The source is written in full on the slide that carries the data** (authors, year, short
   reference).
 - **No soft title, no vague phrasing:** the word the audience uses, not a paraphrase.

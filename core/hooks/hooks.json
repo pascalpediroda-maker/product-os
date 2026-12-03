@@ -9,11 +9,21 @@
             "timeout": 60
           }
         ]
+      },
+      {
+        "matcher": "compact|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/reading-gate.mjs\"",
+            "timeout": 60
+          }
+        ]
       }
     ],
     "PreToolUse": [
       {
-        "matcher": "Skill|Bash|PowerShell|Edit|Write|NotebookEdit|Agent|Task|Read|Grep|Glob|mcp__.*execute_sql",
+        "matcher": "Skill|Bash|PowerShell|Edit|Write|NotebookEdit|Agent|Task|Read|Grep|Glob|mcp__.*execute_sql|mcp__.*apply_migration",
         "hooks": [
           {
             "type": "command",

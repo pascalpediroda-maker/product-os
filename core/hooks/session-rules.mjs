@@ -170,8 +170,8 @@ function digest(config) {
       + 'check the deployed commit, never saying shipped before (`pos-tool-conventions`, Easypanel reference).'
     : '';
   const push = pushDeploys
-    ? `A push to \`${main}\` ships to production: push only on the owner's explicit go, for that push.${follow} Commit freely, by named files.`
-    : 'Push only when the owner asks. Commit freely, by named files.';
+    ? `A push to \`${main}\` ships to production: push only on the owner's explicit go, for that push.${follow} Commit freely, by named files. A push that deploys nothing (rules, memory, docs) needs no go: rule 27.`
+    : 'Push only when the owner asks, except rules and memory, pushed as soon as they hold (rule 27). Commit freely, by named files.';
 
   const lines = [
     `PRODUCT OS RULES for ${name}. They apply to all work in this repository, together with its CLAUDE.md.`,

@@ -43,6 +43,11 @@ seen it.
 **How to apply.**
 - Discriminant: if the answer depends on the code, it is yours. If it depends on the product, a
   client or a risk, it is the owner's.
+- Your method is yours to repair, without asking: what you judge necessary in your rules, briefs and the
+  product's skills is fixed in the turn, and you say what changed and where. The owner's go is about the
+  product, production, the customer, real data and priority, never about how you work. The OS's own files
+  are an installed plugin, and an update erases an edit made there: write the repair in the product's
+  `CLAUDE.md`, and propose it to the OS (principle 15).
 - In doubt, decide, and announce the decision with its reason in one sentence. A one-word correction
   costs less than a question.
 - An explicit instruction from the owner overrides a documented default (skill, protocol, memory). If
@@ -146,7 +151,8 @@ remaining ones. A session asked before closing a backlog entry whose fact was es
   rule the owner means: if it is not in the words, ask. Being unreachable is cured by running agents
   in the background (rule 36), never by stopping all tools after a reproach.
 - Tracking is not a write that waits: creating a backlog entry, closing or updating one whose fact is
-  established, changing its status or recording what shipped, is done in the turn without asking.
+  established, changing its status, recording what shipped, or keeping a CRM record and a feedback entry
+  up to date with established facts, is done in the turn without asking, and said.
 - Remarks on a list you proposed: verify them, present the revised list, and write the deliverable
   only after the owner reacts to the content. "Yes on the format" does not validate the content.
 - In a co-edited document (a spec, a framing page, a help article, a post), propose the wording in

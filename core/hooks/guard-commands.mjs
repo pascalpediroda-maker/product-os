@@ -70,34 +70,37 @@ function hasConfig(root) {
 // ---------------------------------------------------------------------------
 
 // Words inside a heredoc, a here-string, a quoted message or a comment are not commands.
+const withoutHeredocs = (command) => String(command ?? '')
+  .replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2(?=\n|$)/g, ' ')
+  .replace(/@(['"])\r?\n[\s\S]*?\n\1@/g, ' ');
+
 function bareCommand(command) {
-  return String(command ?? '')
-    .replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2(?=\n|$)/g, ' ')
-    .replace(/@(['"])\r?\n[\s\S]*?\n\1@/g, ' ')
+  return withoutHeredocs(command)
     .replace(/'[^']*'/g, "''")
     .replace(/"(?:[^"\\]|\\.)*"/g, '""')
     .replace(/(^|\s)#[^\n]*/g, '$1');
 }
 
 // The start of a command: the line, a separator, a shell keyword, then any VAR=value.
-const START = '(?:^|[;&|(\\n]|\\bthen\\b|\\bdo\\b|\\belse\\b)\\s*(?:[A-Za-z_][A-Za-z0-9_]*=\\S*\\s+)*';
+const START = '(?:^|[;&|({\\n]|\\bthen\\b|\\bdo\\b|\\belse\\b)\\s*(?:[A-Za-z_][A-Za-z0-9_]*=\\S*\\s+)*';
 const GIT = 'git(?:\\s+-[Cc]\\s+\\S+|\\s+--[a-z-]+(?:=\\S+)?)*';
-const RUNTIME = '(?:node|python3?|java|ruby|deno|bun|php)';
+const RUNTIME = '(?<!\\w)(?:node|python3?|java|ruby|deno|bun|php)(?!\\w)';
 
 const REFUSALS = [
   {
     name: 'git-add-all',
-    test: (bare, at) => at(`${GIT}\\s+add\\s+(?:[^;&|\\n]*\\s)?(?:-A|--all|\\.)(?=\\s|$|[;&|])`),
+    // `git add -A -- <file>` names its files.
+    test: (bare, at) => at(`${GIT}\\s+add\\s+(?:(?!--\\s)[^;&|\\n}])*?(?<=\\s)(?:-A|--all|-u|--update|\\./?|\\*)(?=\\s|$|[;&|})])(?![^;&|\\n}]*\\s--\\s+[^\\s.*])`),
     reason: 'Named files only, never `git add -A`, `--all` or `.`: it sweeps in secrets, personal files and another session\'s work (collaboration rule 28). Stage the files you changed, by name.',
   },
   {
     name: 'git-commit-all',
-    test: (bare, at) => at(`${GIT}\\s+commit\\b[^;&|\\n]*\\s(?:-a\\b|-am\\b|--all\\b)`),
+    test: (bare, at) => at(`${GIT}\\s+commit\\b[^;&|\\n}]*\\s(?:-(?!-)[a-z]*a[a-z]*(?=\\s|$)|--all\\b)`),
     reason: 'Named files only, never `git commit -a` (collaboration rule 28). Stage the files you changed, by name.',
   },
   {
     name: 'kill-by-name',
-    test: (bare, at) => at(`(?:taskkill\\b[^;&|\\n]*\\/+IM\\s+${RUNTIME}|Stop-Process\\b[^;&|\\n]*-Name\\s+\\S*${RUNTIME}|pkill\\b[^;&|\\n]*\\b${RUNTIME}\\b|killall\\s+(?:-\\S+\\s+)*${RUNTIME})`)
+    test: (bare, at, code) => code(`(?:taskkill\\b[^;&|\\n]*\\/+IM\\s+${RUNTIME}|Stop-Process\\b[^;&|\\n]*-Name\\s+["']?${RUNTIME}|pkill\\b[^;&|\\n]*\\b${RUNTIME}\\b|killall\\s+(?:-\\S+\\s+)*${RUNTIME})`)
       || new RegExp(`Get-Process\\s+(?:-Name\\s+)?\\S*${RUNTIME}\\S*\\s*\\|\\s*Stop-Process`, 'i').test(bare),
     reason: 'Never kill the processes of a runtime by name: other sessions lose their server and their jobs (collaboration rule 8). Stop only the process you started, by its process id.',
   },
@@ -118,7 +121,9 @@ async function main() {
   } else if (tool === 'Bash' || tool === 'PowerShell') {
     const bare = bareCommand(ti.command);
     const at = (re) => new RegExp(START + re, 'i').test(bare);
-    refusal = REFUSALS.find((r) => r.test(bare, at)) ?? null;
+    const noText = withoutHeredocs(ti.command); // quotes kept: -Name "node"
+    const code = (re) => new RegExp(START + re, 'i').test(noText);
+    refusal = REFUSALS.find((r) => r.test(bare, at, code)) ?? null;
   }
   if (!refusal) return;
   log(`refused ${refusal.name} session=${String(input.session_id ?? '-').slice(0, 64)}`);

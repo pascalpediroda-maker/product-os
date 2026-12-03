@@ -21,7 +21,7 @@
   "commands": [
     {
       "name": "a push or a worktree removal",
-      "match": "(^|[;&|\\n]\\s*)(\\S+=\\S+\\s+)*git(\\s+-C\\s+(\"[^\"]*\"|\\S+))?\\s+(push|worktree\\s+remove)\\b",
+      "match": "(^|[;&|({\\n])\\s*(\\S+=\\S+\\s+)*git(\\s+-[cC]\\s+\\S+|\\s+--[a-z-]+(=\\S+)?)*\\s+(push|worktree\\s+remove)\\b",
       "rules": ["release.md"]
     }
   ]

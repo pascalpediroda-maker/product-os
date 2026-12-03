@@ -9,7 +9,7 @@ grid, then the text, and says the persona's reaction; never a reply rate.
 
 - **Where:** `<memory.dir>/gtm/avatars/<persona code>-<profile>.md` in the product repository, one
   line for the folder in the memory index.
-- **Template:** `${CLAUDE_PLUGIN_ROOT}/templates/persona-avatar.md`; its header says how to fill it.
+- **Template:** `../../../templates/persona-avatar.md` (from this file); its header says how to fill it.
 - **Which sheets:** one per persona of section 2 crossed with an adoption profile or a temperament
   that section names (early adopter, member of the majority, decisive senior, trust and compliance,
   senior expert, junior). The early adopter of a segment's persona is that segment's TARGET; the
@@ -25,7 +25,7 @@ grid, then the text, and says the persona's reaction; never a reply rate.
 
 **How to launch one:** the `avatar` agent, one launch per sheet, in parallel in the background (rule
 36). The brief gives four things and nothing else: the sheet's path, the path of the review grid
-(`${CLAUDE_PLUGIN_ROOT}/skills/marketing/copywriting/SKILL.md`, written out in full), the kind of text
+(`../../marketing/copywriting/SKILL.md` from this file, its absolute path written out in full), the kind of text
 (cold mail, follow-up, LinkedIn or 1:1 message, page, post), and the whole text or its path.
 
 **How to read the reactions:** the library's `copywriting`, "How the avatars decide" (weights,

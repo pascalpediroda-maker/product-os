@@ -124,9 +124,9 @@ whether to go. This phase writes nothing but the onboarding record.
    | Analyst | Question it settles | Model at launch |
    |---|---|---|
    | `unit-analyst-model` | Can the product's model carry the unit, element by element? Verdict Easy, Medium or Hard | strongest (judgment) |
-   | `unit-analyst-configuration` | What configuration does the unit need, compared with the reference unit? A complete draft | faster (comparison) |
+   | `unit-analyst-configuration` | What configuration does the unit need, compared with the reference unit? A complete draft | the session's (it writes the draft) |
    | `unit-analyst-ai` | Which product AI agents, checks and scores work as they are, and can the product judge like the real judges? | strongest (judgment) |
-   | `unit-analyst-knowledge` | What must the product's AI know? Knowledge base plan, unit sheet, pivot updates | faster (mapping) |
+   | `unit-analyst-knowledge` | What must the product's AI know? Knowledge base plan, unit sheet, pivot updates | smaller is enough (mapping) |
 
    Each brief carries all its context in the spawn prompt: a message sent later to an idle agent is
    not reliable. A model named by the human overrides the tiering. Tell the human in three lines who

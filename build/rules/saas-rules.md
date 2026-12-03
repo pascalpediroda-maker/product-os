@@ -100,8 +100,8 @@ fail silently, the route still answered 200, and orphan items reached production
   error log and a status flag.
 - The function: `SECURITY DEFINER`, `SET search_path = public`, inputs validated by `RAISE EXCEPTION`
   first (Postgres rolls everything back on a raise), inserts in foreign-key order, a JSONB result
-  when the route needs several ids; then `REVOKE ALL ... FROM PUBLIC` and `GRANT EXECUTE ... TO
-  service_role` (S16). Section 6 names the product's reference example.
+  when the route needs several ids; then `REVOKE ALL ... FROM PUBLIC, anon, authenticated` and
+  `GRANT EXECUTE ... TO service_role` (S16: revoking from PUBLIC alone left a function callable). Section 6 names the product's reference example.
 
 **S10. Customer data is confidential.**
 - Private storage buckets only; file access through time-limited signed URLs.

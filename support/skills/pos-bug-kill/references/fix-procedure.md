@@ -23,7 +23,7 @@ Without a reproduction, a fix treats a symptom.
 
 **By signal:**
 
-- **A real user's journey:** `${CLAUDE_PLUGIN_ROOT}/skills/pos-support/references/user-journey.md`.
+- **A real user's journey:** `../../pos-support/references/user-journey.md`, from this file.
 - **An incident or a load bug** (bursts of requests, a client loop, a saturated database): RED does
   not stop at "the mechanism exists". Three deliverables, all before proposing GREEN (a RED was once
   handed back without the last two, and the owner found them):

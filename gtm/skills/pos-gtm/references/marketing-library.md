@@ -1,7 +1,7 @@
 # The marketing library: which file for which request
 
 > Annex of `pos-gtm`. Read in full when a production needs a method of the library,
-> `${CLAUDE_PLUGIN_ROOT}/skills/marketing/<name>/SKILL.md`.
+> `../../marketing/<name>/SKILL.md` (from this file).
 
 - **The file is opened with Read, never by the Skill tool:** the library is nested, so it is not in
   the list of skills, and another plugin may list skills with the same names that know nothing of the

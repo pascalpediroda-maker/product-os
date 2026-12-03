@@ -60,7 +60,11 @@
 //   never be read, and Write is denied, so keeping it would lock the session until the
 //   gate goes stale with no way to fix it from inside.
 //
-// One script, four registrations (hooks.json):
+// An agent shares its session's id. The skill gate belongs to whoever called the skill, so it
+// never stops an agent at work, and an agent's readings open nothing for the session.
+//
+// One script, five registrations (hooks.json):
+//   SessionStart     compact, clear    -> forget the readings, no longer in context
 //   PreToolUse       Skill             -> arm the gate
 //   UserPromptSubmit a typed /skill    -> arm the gate
 //   PostToolUse      Read              -> record a read
@@ -90,7 +94,7 @@ const DEFAULT_PIVOTS_DIR = '.claude/product';
 const PIVOT_PREFIX = /^pivot:/i;
 const GUARDED_TOOLS = new Set(['Bash', 'PowerShell', 'Edit', 'Write', 'NotebookEdit', 'Agent', 'Task']);
 const READING_TOOLS = new Set(['Read', 'Grep', 'Glob']);
-const isSql = (tool) => /^mcp__.*execute_sql$/.test(tool);
+const isSql = (tool) => /^mcp__.*(execute_sql|apply_migration)$/.test(tool);
 const isShell = (tool) => tool === 'Bash' || tool === 'PowerShell';
 
 // ---------------------------------------------------------------------------
@@ -299,7 +303,7 @@ function layout(config, root) {
 
 const stateDir = () => join(dataDir(), 'reading-gate');
 const gateFile = (sid) => join(stateDir(), `${sid}.gate.json`);
-const readsFile = (sid) => join(stateDir(), `${sid}.reads`);
+const readsFile = (sid, agent = '') => join(stateDir(), agent ? `${sid}.${agent}.reads` : `${sid}.reads`);
 const reposFile = (sid) => join(stateDir(), `${sid}.repos`);
 
 function staleHours(config) {
@@ -332,11 +336,21 @@ function covered(ranges) {
 
 // The files read to the end in this session. One line per read: key, first line, number
 // of lines, total lines. A read whose size is unknown counts as whole.
-function readsOf(sid) {
+// An agent has what the session read and what it read itself; what it reads opens nothing for
+// the session, which never saw it.
+const rawReads = (sid, agent) => [...new Set(['', agent ?? ''])]
+  .map((a) => { try { return readFileSync(readsFile(sid, a), 'utf8'); } catch { return ''; } }).join('');
+
+const knownKeys = (sid, agent) => new Set(rawReads(sid, agent).split('\n').map((l) => l.split('\t')[0]).filter(Boolean));
+
+function addRead(sid, agent, line) {
+  mkdirSync(stateDir(), { recursive: true });
+  appendFileSync(readsFile(sid, agent), `${line.join('\t')}\n`);
+}
+
+function readsOf(sid, agent) {
   const files = new Map();
-  let raw = '';
-  try { raw = readFileSync(readsFile(sid), 'utf8'); } catch { return new Set(); }
-  for (const line of raw.split('\n')) {
+  for (const line of rawReads(sid, agent).split('\n')) {
     const [key, start, count, total] = line.split('\t');
     if (!key || total === undefined) continue;
     const entry = files.get(key) ?? { total: 0, ranges: [], whole: false };
@@ -352,10 +366,11 @@ function readsOf(sid) {
 }
 
 // Housekeeping: drop state older than a day so the directory cannot grow forever.
-function purgeOldState() {
+function purgeOldState(sid) {
   try {
     const dir = stateDir();
     for (const f of readdirSync(dir)) {
+      if (f.startsWith(`${sid}.`)) continue; // a session left open overnight keeps its readings
       const p = join(dir, f);
       try { if (Date.now() - statSync(p).mtimeMs > DAY_MS) unlinkSync(p); } catch { /* raced */ }
     }
@@ -483,8 +498,9 @@ function arm({ input, config, root, sid, where }) {
   }
 
   const explicit = rule.min_reads;
-  let minReads = Math.max(1, Number.isInteger(explicit) && explicit > 0 ? explicit : required.length);
-  const available = countFiles([absDirs.memory, absDirs.pivot, ...(absDirs.rules ? [absDirs.rules] : [])]);
+  const ownFiles = required.filter((r) => r.key.startsWith('memory:') || r.key.startsWith('pivot:')).length;
+  let minReads = Number.isInteger(explicit) && explicit > 0 ? explicit : Math.max(ownFiles, required.length ? 0 : 1);
+  const available = countFiles([absDirs.memory, absDirs.pivot]);
   let capNote = '';
   if (minReads > available) {
     capNote = `min_reads ${minReads} is more than the ${available} files present under ${dirsLabel}; capped at ${available}.`;
@@ -496,7 +512,7 @@ function arm({ input, config, root, sid, where }) {
       ...dropped.map((d) => `  - ${d.name}  (${d.problem})`)]
     : [];
 
-  if (minReads === 0 || (!required.length && !countFiles([absDirs.memory, absDirs.pivot]))) {
+  if (!required.length && !available) {
     log(`${where} /${skill} NOT armed: no file under ${dirsLabel}`);
     emit({
       hookEventName: event,
@@ -509,6 +525,12 @@ function arm({ input, config, root, sid, where }) {
     return;
   }
 
+  // A second skill adds to the first one: what the first required and nobody read still waits.
+  const before = loadGate(sid, config, where);
+  const known = before ? readsOf(sid) : new Set();
+  for (const r of before?.required ?? []) {
+    if (!known.has(r.key) && !required.some((x) => x.key === r.key)) required.push(r);
+  }
   const gate = {
     skill: invoked,
     armedAt: Date.now(),
@@ -546,7 +568,7 @@ function arm({ input, config, root, sid, where }) {
 // ---------------------------------------------------------------------------
 // 2. Record a read under the memory or pivots directory, in any worktree
 
-function record({ input, config, root, sid, where }) {
+function record({ input, config, root, sid, agent, where }) {
   const place = layout(config, root);
   const fp = input.tool_input?.file_path;
   if (typeof fp !== 'string' || !fp) return;
@@ -555,14 +577,20 @@ function record({ input, config, root, sid, where }) {
   const key = classify(absForms, place.rootDirs) ?? worktreeKey(absForms, place, sid, where);
   if (!key) { log(`${where} read outside ${place.dirsLabel} and its worktrees, not counted`); return; }
   const response = input.tool_response ?? {};
-  if (response.type === 'file_unchanged') { log(`${where} ${key} unchanged since its last read, nothing to add`); return; }
+  // "Unchanged" means the file is already in context. A read this log never saw (made before
+  // the product had a config, or in an older log) counts as whole, or the gate could never open.
+  if (response.type === 'file_unchanged') {
+    if (knownKeys(sid, agent).has(key)) { log(`${where} ${key} unchanged since its last read, nothing to add`); return; }
+    addRead(sid, agent, [key, 1, 0, '-']);
+    log(`${where} recorded ${key} (already in context)`);
+    return;
+  }
   const file = response.file;
   const total = Number(file?.totalLines);
   const line = Number.isFinite(total) && total > 0
     ? [key, Number(file.startLine) || 1, Number(file.numLines) || 0, total]
     : [key, 1, 0, '-'];
-  mkdirSync(stateDir(), { recursive: true });
-  appendFileSync(readsFile(sid), `${line.join('\t')}\n`);
+  addRead(sid, agent, line);
   log(`${where} recorded ${key}`);
 }
 
@@ -578,11 +606,12 @@ const bareCommand = (command) => String(command ?? '')
   .replace(/@(['"])\r?\n[\s\S]*?\n\1@/g, ' ');
 
 // A command that needs OS rules first, whatever the skill.
-function enforceCommand({ input, config, root, sid, where }) {
+function enforceCommand({ input, config, root, sid, agent, where }) {
   const { rootDirs, absDirs } = layout(config, root);
   if (!absDirs.rules) return;
-  const bare = bareCommand(input.tool_input?.command);
-  const reads = readsOf(sid);
+  // Words in a quoted message are not commands.
+  const bare = bareCommand(input.tool_input?.command).replace(/'[^']*'/g, "''").replace(/"(?:[^"\\]|\\.)*"/g, '""');
+  const reads = readsOf(sid, agent);
   for (const c of osRequired().commands) {
     let hit = false;
     try { hit = new RegExp(c.match, 'i').test(bare); } catch { /* a broken pattern never blocks */ }
@@ -607,7 +636,7 @@ function enforceCommand({ input, config, root, sid, where }) {
 
 // Code paths whose memory must be read before they are touched, whatever the skill.
 // Returns true when the action was refused.
-function enforceAreas({ input, config, root, sid, where }) {
+function enforceAreas({ input, config, root, sid, agent, where }) {
   const areas = Array.isArray(config.reading_gate?.areas) ? config.reading_gate.areas : [];
   if (!areas.length) return false;
   const tool = String(input.tool_name ?? '');
@@ -624,9 +653,14 @@ function enforceAreas({ input, config, root, sid, where }) {
     const escaped = f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     return new RegExp(`(^|[\\s:"'=/(])${escaped}`).test(target);
   };
-  if (!isShell(tool) && /\/\.claude\//.test(target)) return false;
+  // Plans, rules and notes talk ABOUT code; a worktree under .claude/worktrees/ IS code.
+  if (!isShell(tool) && /\/\.claude\//.test(target.replace(/\/\.claude\/worktrees\/[^/]+\//g, '/'))) return false;
   const { absDirs, rootDirs } = layout(config, root);
-  const reads = readsOf(sid);
+  // The memory, pivots and rules are what the areas ask for: never refused by them (F4).
+  const own = [ti.file_path, ti.path].filter((p) => typeof p === 'string' && p)
+    .some((p) => classify(pathForms(toNative(p, typeof input.cwd === 'string' && input.cwd ? toNative(input.cwd) : root)), rootDirs));
+  if (own) return false;
+  const reads = readsOf(sid, agent);
   const touched = [];
   const missing = new Map();
   for (const a of areas) {
@@ -658,11 +692,12 @@ function enforceAreas({ input, config, root, sid, where }) {
 }
 
 function enforce(ctx) {
-  const { input, config, sid, where } = ctx;
+  const { input, config, sid, agent, where } = ctx;
   const tool = String(input.tool_name ?? '');
   const reading = READING_TOOLS.has(tool);
+  // A skill belongs to whoever called it: the session's gate never stops an agent at work.
   const others = () => { if (!enforceAreas(ctx) && isShell(tool)) enforceCommand(ctx); };
-  const gate = loadGate(sid, config, where);
+  const gate = agent ? null : loadGate(sid, config, where);
   if (!gate) {
     if (!reading) log(`${where} no armed gate`);
     others();
@@ -671,14 +706,16 @@ function enforce(ctx) {
   if (reading && !(gate.holdPlans && inPlans(input.tool_input ?? {}))) { others(); return; }
   const reads = readsOf(sid);
   const missing = gate.required.filter((r) => !reads.has(r.key));
-  const remaining = Math.max(gate.minReads - reads.size, missing.length);
+  // The floor is of memory and pivot files: rule files do not fill it.
+  const counted = [...reads].filter((k) => k.startsWith('memory:') || k.startsWith('pivot:')).length;
+  const remaining = Math.max(gate.minReads - counted, missing.length);
   if (remaining <= 0) {
     log(`${where} allowed: gate for /${gate.skill} satisfied`);
     others();
     return;
   }
 
-  log(`${where} DENIED: /${gate.skill} unread_required=${missing.length} reads=${reads.size}/${gate.minReads}`);
+  log(`${where} DENIED: /${gate.skill} unread_required=${missing.length} reads=${counted}/${gate.minReads}`);
   emit({
     hookEventName: 'PreToolUse',
     permissionDecision: 'deny',
@@ -687,12 +724,22 @@ function enforce(ctx) {
       ...(missing.length
         ? ['Required files not read yet (from this checkout or any worktree of the same repository):', ...missing.map(bullet)]
         : [`Every required file is read; read ${remaining} more under ${gate.dirsLabel} that this scope needs.`]),
-      `Distinct files read: ${reads.size} of at least ${gate.minReads}. Reads remaining: ${remaining}.`,
+      `Memory and pivot files read: ${counted} of at least ${gate.minReads}. Reads remaining: ${remaining}.`,
+      'If Read answers that a file is unchanged and this message comes back, read it with an offset and a limit.',
       ...(reading ? ['A handoff is read after the skill\'s own readings, never before.'] : []),
       'Execute the skill before acting on it: do the reading, to the end of each file, then retry.',
       'Read, Grep and Glob stay open outside .claude/plans/. The gate clears itself as soon as the reading is done.',
     ].join('\n'),
   });
+}
+
+// After a compaction or a clear, what was read is no longer in context: the log forgets it too.
+function forget(sid) {
+  try {
+    for (const f of readdirSync(stateDir())) {
+      if (f.startsWith(`${sid}.`) && f.endsWith('.reads')) unlinkSync(join(stateDir(), f));
+    }
+  } catch { /* nothing read yet */ }
 }
 
 // ---------------------------------------------------------------------------
@@ -707,10 +754,12 @@ async function main() {
   const root = productRoot(input);
   const { config, reason } = loadConfig(root);
   if (!config) { log(`${where} no-op: ${reason}`); return; }
-  purgeOldState();
+  purgeOldState(sid);
 
-  const ctx = { input, config, root, sid, where };
-  if (event === 'PreToolUse' && tool === 'Skill') arm(ctx);
+  const agent = String(input.agent_id ?? '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 128);
+  const ctx = { input, config, root, sid, agent, where };
+  if (event === 'SessionStart') { if (['compact', 'clear'].includes(String(input.source ?? ''))) { forget(sid); log(`${where} ${input.source}: readings forgotten`); } }
+  else if (event === 'PreToolUse' && tool === 'Skill') { if (!agent) arm(ctx); }
   else if (event === 'PostToolUse' && tool === 'Read') record(ctx);
   else if (event === 'UserPromptSubmit') arm(ctx);
   else if (event === 'PreToolUse' && (GUARDED_TOOLS.has(tool) || READING_TOOLS.has(tool) || isSql(tool))) enforce(ctx);

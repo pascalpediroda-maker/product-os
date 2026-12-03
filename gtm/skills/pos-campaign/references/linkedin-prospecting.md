@@ -15,7 +15,7 @@ Posts are `pos-gtm` and `pos-social-visual`; here, everything aimed at a person.
   scripting is the owner's choice and risk, kept within the limits above.
 - **Acceptances, morning and evening:** the accepted invitations AND the new connections that came
   from elsewhere are read. Each person inside the target has a CRM record (`Connected on LinkedIn`
-  ticked). Off target (a funder, a supplier, a coach): a record or nothing, no message.
+  ticked). Off target (a partner, a supplier, a coach): a record or nothing, no message.
 - **The message after acceptance:** a text the owner validated, in the sequence texts with its use
   (which profile, which language), read there, never from memory. Under a recorded standing choice, I
   choose the text, check the person against CRM and exclusions, send, and report after, without

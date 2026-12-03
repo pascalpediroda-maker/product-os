@@ -57,7 +57,7 @@ No search and no read of the code before these reads. The code confirms what mem
 | Before checking an entry or a bug described | `references/verify-entry.md` |
 | Before Step 1, points 3 and 4, or when one bug came by mail or from the app | `references/intake.md` |
 | Before the first call to a connector | its reference in `pos-tool-conventions` |
-| Before launching an agent, and when it returns (`modules.build` true) | `skills/pos-build/references/verify-delivery.md` of `pos-build` |
+| Before launching an agent, and when it returns (`modules.build` true) | `verify-delivery.md` of the `pos-build` skill (in `skills/pos-build/references/`, beside the rules folder of `pos-build` the session digest names) |
 | Before the first agent brief, the first write of code or data | `pos-post-impl-checklist`, when `modules.build` is true; `client-data.md` of the core rules |
 | Before presenting a fix in a service that ships separately, and before asking for any push (Steps 6 and 7) | `references/release.md`; the Build pivot section 7 when section 7 of the Support pivot points to it |
 | A real user's journey | `usage.md` of the core rules, section 10, the analytics memory, `${CLAUDE_PLUGIN_ROOT}/skills/pos-support/references/user-journey.md` |

@@ -21,6 +21,11 @@ describe('guard-commands', () => {
     assert.match(reasonOf(run('Bash', { command: 'git add -A' })), /rule 28/);
   });
 
+  test('sees the forms a session really types', () => {
+    for (const c of ['if ($?) { git add -A }', '(git add -A)', 'git add -u', 'git add *', 'git add ./', 'git commit -sam "x"', 'Stop-Process -Name "node"', "Stop-Process -Name 'node' -Force"]) assert.ok(denied(c, 'PowerShell'), c);
+    for (const c of ['git add -A -- src/a.ts', 'Stop-Process -Name ubuntu', 'git commit --amend', 'git commit -m "add a"', 'git add src/*.ts', 'git add -p src/a.ts']) assert.ok(!denied(c, 'PowerShell'), c);
+  });
+
   test('lets named files, a dotted path and an amend through', () => {
     assert.ok(!denied('git add src/a.ts .claude/plans/x.md'));
     assert.ok(!denied('git add ./src/a.ts'));
