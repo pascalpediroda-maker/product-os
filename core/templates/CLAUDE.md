@@ -9,7 +9,7 @@ this file refers to its keys by name.
 
 ## Rules that come with the OS
 
-Two rule files of the core plugin apply to all work here. They are not copied into this file,
+The rules of the core plugin apply to all work here. They are not copied into this file,
 because a rule lives in one place:
 
 - `rules/`, indexed by `rules/collaboration.md`: how the owner and the assistant work together, 49
