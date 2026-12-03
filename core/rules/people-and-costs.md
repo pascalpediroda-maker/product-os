@@ -18,6 +18,9 @@ back for a turn, and the fix and the rerun were asked for again inside a cap alr
   rerun and report, without asking again. A QA result is given as soon as it is there, at the top of
   the message, even if the owner has just asked something else.
 - This does not cover the AI calls the product makes for its users.
+- A code change that acts after the AI calls (grouping, sorting, computing, display, export) is measured by
+  replaying that code on the trace or the stored result of a run already made, without any call. Only the
+  call whose output changes is replayed, on its traced input, if the decision depends on it.
 
 **48. An action that reaches a real person goes through a checked list the owner sees before sending.**
 
@@ -31,5 +34,8 @@ personal outreach, right after a first test on profiles the owner had just searc
   sending.
 - The owner may lift that validation for a low-stakes channel; the choice is recorded as a standing
   choice in the product's `CLAUDE.md`. You still check each name against the exclusions, keep to the
-  channel's daily cap, and report after. Every email, written message and invitation with a note
-  still waits for the owner's validation.
+  channel's daily cap, and report after. Every email, every message with a new text and every invitation
+  with a note still waits for the owner's validation.
+- A message whose text the owner already validated, sent unchanged to someone who has just accepted the
+  contact, may also be lifted by a recorded standing choice: choose the text, check the person, send, report
+  after, without asking again for the text or the list. A new text, or one adapted to a person, still waits.

@@ -39,6 +39,10 @@ without comparing it to the version before.
   never "keep only". Before showing a retouched deliverable, compare it with the previous version
   element by element; what disappeared without a decision comes back. A retouch of a few lines, do it
   yourself.
+- An agent's report describes its intention, not its delivery. Before it starts, write the points of its
+  brief one per line; on its return, check each one in the delivered files (a read, a search for the
+  expected text, a read query). A missing point: the step is not done and the next one does not start.
+  Send the agent back with that point alone, or do it yourself; leaving it out is asked to the owner.
 
 **38. A careless agent means a weak brief: harden the brief, every time.**
 

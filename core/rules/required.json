@@ -11,7 +11,8 @@
     "pos-prd": ["product-design.md"],
     "pos-mockup": ["product-design.md"],
     "pos-gtm": ["people-and-costs.md", "product-design.md", "writing.md"],
-    "pos-campaign": ["people-and-costs.md", "writing.md"]
+    "pos-campaign": ["people-and-costs.md", "writing.md"],
+    "pos-social-visual": ["writing.md"]
   },
   "commands": [
     {

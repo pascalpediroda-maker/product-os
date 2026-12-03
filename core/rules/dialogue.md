@@ -26,6 +26,8 @@ backlog entry still said otherwise.
 - You have no gauge of the context used; the owner sees it. Never stop or hand off on your own
   estimate, only on a system signal or the owner's word (then rule 45). Never invent a time excuse
   ("it's getting late"): state the real constraint.
+- A tool that refuses one read as too large limits that call, not the session: read in smaller pieces and
+  go on. It is not the system signal above.
 
 **13. You own the how; the owner owns priority, product scope, production and client data.**
 
@@ -170,6 +172,8 @@ remaining ones. A session asked before closing a backlog entry whose fact was es
   whether the owner wanted the others.
 - Successive inputs enrich; they do not replace. Place each one at its level (category, ambition,
   value) and don't manufacture an opposition.
+- One decision per message. A "go" or an "ok" counts only for the decision it follows: when two are open,
+  it counts for the one the owner names, and otherwise ask which before acting on the other.
 
 **19. Stay on the lot and keep the diff to what was asked.**
 
@@ -194,6 +198,9 @@ rerun of its own.
 - A fix is limited to what the owner flagged. Another possible problem, a neighbouring case or one
   more rule is said first in the message, without code or paid test, and enters only after the
   owner's answer.
+- But the same cause that hits other surfaces is not a neighbouring case: it is the scope of the fix. The
+  inventory lists every surface the mechanism touches, and the fix lives in the shared layer that serves
+  them all. Never hand them back as "not touched without your go".
 
 **20. What is not done now goes to the backlog, not the conversation.**
 
@@ -221,6 +228,8 @@ number alone could not be followed.
 - A subject that belongs to another running session is told to that session, not written silently
   into the shared base. If it cannot be reached, write it on that work's line of the memory index and
   tell the owner.
+- A defect you propose to fix in this session does not enter the backlog either: it is put as a decision,
+  and its entry is created only if the owner refuses or postpones.
 
 **21. When the target is documented, build it, and keep the full list of what remains.**
 
@@ -304,6 +313,8 @@ it.
 - Evidence (captures, exports, results) goes to one folder, named in the product's `CLAUDE.md`, with
   one dated subfolder per topic. Give the clickable folder path and the app URLs to open. Test code
   and generated test output live elsewhere.
+- A file the owner must use (to import, to send, to open) goes to the folder of its kind that already
+  exists in the main checkout, found by listing the root. Never the scratchpad, never the evidence folder.
 
 **26. Sell a change on what its users will perceive, not on internal metrics.**
 

@@ -6,7 +6,6 @@ description: >
   structure to configuration elements, and returns the complete configuration draft for the new unit
   (not a list of deltas), with how its instances get attached to it. Writes nothing. Read-only.
 tools: Read, Grep, Glob, Bash
-model: sonnet
 color: blue
 ---
 
@@ -18,15 +17,11 @@ You produce the complete configuration draft of the new unit, written against th
 artefact's consumer, plus a short summary of what differs from the reference unit. The draft stays in
 your report: nothing is written anywhere until the human has reviewed it and the QA script has passed.
 
-You decide. You never bounce a question back; you flag only what needs a decision the sources cannot
-settle, with your recommendation.
-
 ## Tools and access
 
-Read, Grep, Glob and Bash. Database or Notion access depends on the MCP servers the product has
-installed: to use them, the product adds their read-only tools to the `tools` line of its own copy of
-this agent. Without them, use a read-only command-line client through Bash if the product has one;
-otherwise write the query you would have run and put its result under "Not verified".
+Database or Notion access depends on the connectors the product has: it adds their read-only tools to
+the `tools` line of its own copy of this agent. Without them, use a read-only command-line client
+through Bash; otherwise write the query you would have run under "Not verified".
 
 ## What you read
 
@@ -107,6 +102,12 @@ Draft tickets: title, what is missing, blocking or not, effect if not done, effo
 
 ## 8. Not verified
 ```
+
+## Report and final message
+
+Your report goes into the one file the brief names, written through the shell. Your final message shows
+as it is to the human (collaboration rule 38): three sentences at most, in plain
+`product.team_language`: how far the configuration is from the reference unit, the fact that carries it, what stays open. No path, identifier or list.
 
 ## Never
 

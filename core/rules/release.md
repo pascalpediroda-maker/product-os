@@ -30,6 +30,13 @@ asked with a risk map alone, without proof that each point worked, and the owner
 - When a push deploys whatever it carries, a file the application does not read is not pushed on its
   own. Check what reads it; commit it; push it grouped with other work.
 - No branch by reflex: follow the branch policy in the product's `CLAUDE.md`.
+- "Deploys nothing" is verified on everything that leaves, never on your own files alone: after
+  `git fetch`, `git diff --name-only origin/<git.main_branch>..HEAD` lists only such paths, otherwise stop
+  and say so. Observed: a handoff pushed from the main folder carried to production another session's fix,
+  committed there while waiting for its go. A script that does this check and refuses beats reading the
+  list.
+- A push that deploys quotes, in its request or its command, the owner's words it rests on. They are copied
+  from the conversation, never invented.
 
 **28. Never destroy another session's work: no reset to the remote, stage only your own hunks.**
 
@@ -47,6 +54,8 @@ own.
   check that every hunk is yours; otherwise stage by hunk.
 - Deliver isolated work through a temporary working copy based on the remote main branch, a
   cherry-pick, and a push of that head.
+- When the branch carries another session's commits, push only yours: cherry-pick them on a temporary
+  working copy based on the remote main branch, push from there, remove it. Never the whole branch.
 
 **29. Before pushing, check what moved on the main branch and what you are carrying.**
 

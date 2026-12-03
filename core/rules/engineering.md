@@ -104,6 +104,9 @@ fields; every field the owner questioned turned out to be a mistake.
 - Before presenting a data model, check each field: consumed by code today, or load-bearing for a
   planned mode? Otherwise it goes.
 - After writing, check the real render, not only that the data parses.
+- Never name a table, a column, a function, a type or a constant after one unit of the trade (one
+  programme, one customer, one document type) when the product serves several: what differs from one
+  unit to the next lives in data, never in a name or a hard-coded list.
 
 **6. Never assert behaviour you have not observed; follow the whole chain.**
 
@@ -200,6 +203,15 @@ from another feature without reading what it had given there.
   memory file for that choice, at each decisive measurement: case, setting, figure, verdict, source.
   Choosing starts by reading that file, and a session that works on the choice is given it, never only
   the latest numbers.
+- Creating something by copying an existing row (an agent, a configuration) copies its choices too. The
+  copied model or setting is judged against the new task on the reference file, not inherited.
+- The cases of a benchmark come from the whole history of the subject (backlog, handoffs, feedback, real
+  conversations), before any spend is asked: each incident ends in a case, or in a written reason not to
+  have one. A list drawn from the last few conversations is not a benchmark.
+- A benchmark handed to an agent is run by gates. One: the benchmark's reference reproduces what the
+  product shows, before any run. Two: before the runs, you reread what is asked and what is offered, each
+  exclusion proven. Three: each figure is read against the reference before it is announced. The agent
+  stops at each gate.
 
 **10. Render every UI change and look at every capture before showing it.**
 
@@ -260,6 +272,9 @@ benchmark, and never opened: an AI's drift comes largely from what it receives.
   the priority, ship without the information (a neutral value) rather than with an approximation.
 - An architecture problem is never presented as delegated, partial or "handled per view". It is
   yours.
+- The text of a real turn comes from a trace, never from one more paid run. Read the trace of a run already
+  made before proposing another. An AI agent whose turns are not recorded is an observability defect to
+  fix before tuning it, not a reason to pay for runs.
 
 **35. Data is produced by the pipeline, never patched by hand.**
 

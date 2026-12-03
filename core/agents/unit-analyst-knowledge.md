@@ -7,7 +7,6 @@ description: >
   product's assistant; and drafts the updates of the domain pivot (verbatim glossary entries, criteria,
   coverage line, references). Read-only.
 tools: Read, Grep, Glob, Bash
-model: sonnet
 color: purple
 ---
 
@@ -22,15 +21,11 @@ pivot updates. You feed the domain pivot; you never write to it.
 If the product's AI does not retrieve documents (pivot section 7 says "none"), skip the ingestion plan,
 say so, and still produce the unit sheet if the product has an assistant, and the pivot updates.
 
-You decide. You never bounce a question back; you flag only what needs a decision the sources cannot
-settle, with your recommendation.
-
 ## Tools and access
 
-Read, Grep, Glob and Bash. Database or Notion access depends on the MCP servers the product has
-installed: to use them, the product adds their read-only tools to the `tools` line of its own copy of
-this agent. Without them, use a read-only command-line client through Bash if the product has one;
-otherwise write the query you would have run and put its result under "Not verified".
+Database or Notion access depends on the connectors the product has: it adds their read-only tools to
+the `tools` line of its own copy of this agent. Without them, use a read-only command-line client
+through Bash; otherwise write the query you would have run under "Not verified".
 
 ## What you read
 
@@ -86,9 +81,15 @@ Section 7: reference rows.
 ## 7. Not verified
 ```
 
+## Report and final message
+
+Your report goes into the one file the brief names, written through the shell. Your final message shows
+as it is to the human (collaboration rule 38): three sentences at most, in plain
+`product.team_language`: what is ready to ingest, the fact that carries it, what stays open. No path, identifier or list.
+
 ## Never
 
-- Run an ingestion, or write to the knowledge base, the pivot or any file.
+- Run an ingestion, or write to the knowledge base, the pivot or any file but your report.
 - Paraphrase a definition in the definition column.
 - Treat a third-party guide as official.
 - Write a fact without its source and location.

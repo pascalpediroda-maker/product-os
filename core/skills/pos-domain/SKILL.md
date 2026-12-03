@@ -34,8 +34,9 @@ What the protocol guarantees:
   configuration.
 
 **The main session is the lead.** A lead spawned as a sub-agent stalls between events, and its
-analysts wait for a signal that never comes. The session reads `agents/unit-analysis-lead.md` as its
-operating guide, spawns the analysts itself, and keeps the dialogue with the human.
+analysts wait for a signal that never comes. The session reads
+`references/analysis-lead.md` (beside this file) before intake, spawns the analysts itself, and keeps the
+dialogue with the human.
 
 ## Read first
 
@@ -110,16 +111,17 @@ whether to go. This phase writes nothing but the onboarding record.
    `git.main_branch` from origin; if the working branch is behind, analyse in a clean, up-to-date
    worktree, never through a destructive checkout of a dirty tree. Configuration that lives in a
    database is read from the database, not from a file that may be an old draft.
-2. **Intake**, by the session, following the lead guide: list every source file, classify each as
-   official or third-party, read the official ones in full, extract the unit's profile, choose the
-   reference unit.
+2. **Intake**, by the session, as `references/analysis-lead.md` says (read it in full first): list every
+   source file, classify each as official or third-party, read the official ones in full, extract the
+   unit's profile, choose the reference unit.
 3. **Checkpoint: missing documents.** List what is missing, which analyst needs it, where to find it,
-   and its impact (blocking, degraded, minor). Ground-truth pairs belong on this list already, even
-   though only Phase 3 uses them. Ask the human: continue with what is there, or fetch the rest? Do
-   not start partial work without that answer.
-4. **Four analysts**, spawned in parallel, in one message, in the background:
+   and its impact. Ground-truth pairs belong on this list already, even though only Phase 3 uses them.
+   Ask the human: continue with what is there, or fetch the rest? Do not start partial work without
+   that answer.
+4. **Four analysts**, spawned in parallel, in one message, in the background, with the briefs of the
+   annex. The agent files set no model: the session picks one at launch.
 
-   | Analyst | Question it settles | Model |
+   | Analyst | Question it settles | Model at launch |
    |---|---|---|
    | `unit-analyst-model` | Can the product's model carry the unit, element by element? Verdict Easy, Medium or Hard | strongest (judgment) |
    | `unit-analyst-configuration` | What configuration does the unit need, compared with the reference unit? A complete draft | faster (comparison) |
@@ -129,11 +131,9 @@ whether to go. This phase writes nothing but the onboarding record.
    Each brief carries all its context in the spawn prompt: a message sent later to an idle agent is
    not reliable. A model named by the human overrides the tiering. Tell the human in three lines who
    runs on what, then wait; never predict the results.
-5. **Collect and verify.** A report is not proof: open the files behind every load-bearing claim.
-   Resolve divergences between analysts (one says an element is new, another mapped it to an existing
-   one) and write each resolution in Decisions: who said what, what was decided, why. An analyst that
-   does not return is consolidated without, and the gap is flagged.
-6. **Write** sections 0, 1, 2 and 5 of the record. Product limits are drafts at this stage; they are
+5. **Collect and verify** (annex): open the files behind every load-bearing claim, reconcile the
+   divergences, write each resolution in Decisions.
+6. **Write** sections 0, 1, 2, 3 and 5 of the record (annex). Product limits are drafts at this stage; they are
    filed once the human has decided to go, since the decision can change them.
 7. **Checkpoint: go.** Present the verdict first, then the gap, the product limits and the plan.
    **Stop.** The human decides: go, not now, or declined. Record the decision, set the unit to
@@ -432,4 +432,4 @@ the record, and continue. Never do the module's work in its place, and never pre
 - Phase 1: `unit-analyst-model`, `unit-analyst-configuration`, `unit-analyst-ai`,
   `unit-analyst-knowledge`, through the Agent tool, read-only.
 - Phases 2 and 3: none by default; read-only helpers for parallel verification.
-- `unit-analysis-lead` is read by the session as its guide. It is never spawned.
+- No lead agent: the session leads, with `references/analysis-lead.md`.
