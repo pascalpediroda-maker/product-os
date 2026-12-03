@@ -1,6 +1,6 @@
 # Support context
 
-Skeleton version 4, maintained by `pos-support`.
+Skeleton version 5, maintained by `pos-support`.
 
 Copy this file to `<pivots.dir>/product_support_context.md` (by default
 `.claude/product/product_support_context.md`) and fill it before running a skill of the Support
@@ -15,9 +15,9 @@ Every skill of the Support module reads it first.
 |---|---|
 | `pos-fix-backlog` | the channel a bug came through (1), the report marker (2), the Area list and the ID prefix (3), who is in the team (4), how the customer to notify is found (5) |
 | `pos-bug-kill` | all of it: the mail searches of the channels that arrive by mail (1), the in-app reports it files and the team reports it marks handled (2), the memory each area loads and the ID prefix its commits cite (3), the customer bonus (4), the messages (5), the priority rule (6), the release path (7), where it reproduces (8) |
-| `pos-support` | the channels (1), the areas and their memory (3), the team (4), the customers to notify (5), the test space (8), the activity tables and events that rebuild a user's journey (10) |
+| `pos-support` | all of it, to name a signal and send it to the right skill; section 10 when a user's journey helps to understand a bug |
 | `pos-kb-article` | the help center: where it lives, its scripts, the screenshot space, the copy the product's AI reads (9); the test space (8) |
-| `pos-user-activity-report` | the activity tables, events, function markers and cohorts (10); the team (4), so its accounts are left out |
+| `pos-user-activity-report` | the activity tables, events, function markers, failed jobs, cohorts and official sources (10); the team (4), so its accounts are left out |
 | the help content hook | the paths whose change may leave help content or screenshots stale (9) |
 | Any session that meets a bug it will not fix now | the Area list (3) and the team (4), to file the entry right |
 
@@ -45,12 +45,12 @@ Every skill of the Support module reads it first.
 | # | Section | What it must answer |
 |---|---|---|
 | 1 | Channels | where reports and bugs reach the team, who reads each channel, which `Source` of the fix backlog each one feeds, and for a channel that arrives by mail the search that finds its mails |
-| 2 | In-app reports | where reports made inside the product live, who can see them, the read-only query that lists the new ones (every category that can carry a bug), whether anything may be written back, how the team's own reports are marked handled, the marker a report carries in the fix backlog |
+| 2 | In-app reports | where reports made inside the product live, who can see them, the read-only query that lists the new ones (every category that can carry a bug) with their capture, whether anything may be written back, how the team's own reports are marked handled, the marker a report carries in the fix backlog |
 | 3 | Areas | the prefix of the fix backlog's `ID` (unique across the whole Notion workspace), the product's `Area` list for the fix backlog, and for each area the `routing.zones` key whose memory a bug kill loads, plus any rule that area imposes |
 | 4 | The team | who counts as the team, so their reports are not counted as customer reports, and how a test report is recognised |
 | 5 | Customers to notify | how the author of a report is matched to a record in `databases.crm`, how their language is found, how a direct link is built, who sends |
 | 6 | Priority rule | the default rule of the `pos-bug-kill` skill, or this product's override with its reason, and the angle a bug kill takes when the owner names none |
-| 7 | Fix releases | how a minor fix release ships, service by service, how its version is set and read once live; or the pointer to the Build pivot |
+| 7 | Fix releases | how a minor fix release ships, service by service, how its version is set and read once live, which logs are watched for 15 minutes after; or the pointer to the Build pivot |
 | 8 | Test space | where a bug may be reproduced and a fix tested, what must never be used, the test accounts |
 | 9 | Help center | where the help articles live and the page that tracks their state, the product name to use, the copy the product's AI reads and how it is re-ingested, how screenshots are captured and stored (never a public bucket), the limitations to state, the paths whose change makes help content stale |
 | 10 | Activity | where sign-ups, the server event log, sessions and profiles live, the key that joins them, the events that mark each step of the funnel, the analytics events and where they fire, where the assistant's conversations are read, the cohorts |
@@ -95,7 +95,8 @@ Guidance: the reports users make from inside the product (a feedback or bug form
   team would show up at the customer's.
 - Lists the new ones: the read-only query, with the columns a bug kill needs: the report's ID, its
   date, its category, the page it was made from, the reporter's account, the reporter's space, the
-  text. Filter on "new" and on every category that can carry a bug, not only the "bug" one: a report
+  text, the capture. The capture goes into the entry, so say how it is downloaded (a signed link).
+  Filter on "new" and on every category that can carry a bug, not only the "bug" one: a report
   sent as feedback often carries a bug, and a query on the bug category alone misses it. The bug
   kill's verdict then sorts the bug from the idea. Placeholders only, no production values.
 - Marked as seen: how the owner marks a customer's report as handled, only if that way is invisible
@@ -121,11 +122,13 @@ Guidance: the reports users make from inside the product (a feedback or bug form
 
 ```sql
 -- Shape only. Replace every <...> with this product's names.
-select r.<id>, r.<created_at>, r.<category>, r.<page_url>, r.<reporter_account>, r.<reporter_space>, r.<text>
+select r.<id>, r.<created_at>, r.<category>, r.<page_url>, r.<reporter_account>, r.<reporter_space>, r.<text>, r.<capture>
 from <reports table> r
 where r.<category> in ('<bug>', '<feedback>') and r.<status> = '<new>'
 order by r.<created_at>
 ```
+
+**How a capture is downloaded:**
 
 **Marked as seen:** Nothing is written back. <!-- or the way, by the owner, that the reporter's workspace cannot see -->
 
@@ -248,6 +251,9 @@ Guidance: how a minor fix release reaches users, and how to prove it did.
 - Live version: where it is read once deployed (a screen of the product, a build identifier in the
   logs), and any source that must not be trusted (for example an endpoint that returns a hard-coded
   version).
+- Watched after a release: the logs of the database and of the application, and how they are queried
+  (requests per 5 minutes, 5xx, 429, permission errors, response time). A bug kill watches them for 15
+  minutes after each release, against the hour before. Point to Build pivot section 7 when it says so.
 - Release note for fixes: by default, the entries moved to `Released` with that version (a filter on
   the fix backlog), until the product has an in-app changelog.
 -->
@@ -263,6 +269,8 @@ Guidance: how a minor fix release reaches users, and how to prove it did.
 **Live version read at:**
 
 **Not to trust:**
+
+**Watched after a release:**
 
 **Release note for fixes:** Default.
 
@@ -373,7 +381,7 @@ so, and the skill asks the owner where it should live before writing anything.
 
 <!--
 Guidance: where a user's real activity is read, for `pos-user-activity-report` and for the journey
-`pos-support` rebuilds at RED. Placeholders only, no production values, no user named.
+`pos-support` or a bug kill rebuilds. Placeholders only, no production values, no user named.
 - Accounts: the table that holds sign-ups, and its columns for the ID, the email, the creation date
   and the confirmation date.
 - Join key: the one ID that is the same across accounts, events, sessions and profiles, and any trap
@@ -395,10 +403,14 @@ Guidance: where a user's real activity is read, for `pos-user-activity-report` a
   log, a business table, an event) and its trap: a marker shared with another function, a row that
   only means a page was opened. Each function also names its stage of the chain of work (GTM pivot,
   section 1), since a rate of use is read only against the users who reached that stage.
+- Failed jobs and requests: where an import or a run that failed is read (user, status, error), and
+  where a user's request for a unit the product does not cover is read. "None" when there is no such
+  place.
 - Cohorts: "Default." keeps the OS cohorts of `pos-user-activity-report`; otherwise the product's own
   definitions, in the event roles below.
 - Uncovered unit: how to tell that a unit a user explored is not covered by the product yet (the
-  coverage of the domain pivot), or "not applicable".
+  coverage of the domain pivot), or "not applicable". Then the official sources where such a unit is
+  looked up, in order: the report finds it there instead of asking the user for its documents.
 - Default window: how far back a report looks when the owner gives no window (the OS default is 7
   days).
 -->
@@ -439,9 +451,11 @@ Guidance: where a user's real activity is read, for `pos-user-activity-report` a
 |---|---|---|---|
 | | | | |
 
+**Failed jobs and requests:**
+
 **Cohorts:** Default.
 
-**Uncovered unit:**
+**Uncovered unit, and the official sources where it is looked up:**
 
 **Default window:** 7 days.
 

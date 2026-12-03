@@ -4,7 +4,7 @@ The fix backlog is the shared base where a bug that is not fixed in the session 
 written down, so a bug kill session can empty it one entry at a time (core principle 8, collaboration
 rule 20). The Support module owns it: the `pos-fix-backlog` skill creates it in Notion when
 `databases.fix_backlog` is empty and the owner says yes, and checks an existing base against this
-schema (its section "Create or check the base").
+schema (`base.md`, beside this file).
 
 The structure is in English whatever `product.team_language` is, so skills find its properties by
 name and another product can reuse it as it is. Entries are written in the team's language.
@@ -24,12 +24,12 @@ A base created earlier by the core `pos-setup` skill has this same schema: nothi
 | `Bug` | title | one line: what the user sees go wrong |
 | `ID` | unique ID, with the product's prefix | numbered by Notion (`<prefix>-1`, `<prefix>-2`...); the prefix is recorded in Support pivot section 3, `FIX` by default; commits and messages cite `<prefix>-n` |
 | `Status` | select | `To triage`, `To clarify`, `To fix`, `In progress`, `Requalified dev`, `Ready to deploy`, `Released`, `Not reproduced`, `Dropped`. These nine only |
-| `Severity` | select | `Blocker`, `Major`, `Minor`, `Cosmetic`; definitions in the `pos-bug-kill` skill, Step 3 |
+| `Severity` | select | `Blocker`, `Major`, `Minor`, `Cosmetic`; definitions in `grid.md` |
 | `Priority` | select | `P0`, `P1`, `P2`, `P3`; set only by a bug kill, when it presents the entry to the owner |
 | `Area` | select | the product's own list of areas: the Support pivot, section 3 |
 | `Source` | select | `User feedback`, `Support`, `Interview / demo`, `In-app feedback`, `Audit`, `E2E`, `Dev session`, `Legacy notes` |
 | `Users affected` | number | how many users are known to hit it |
-| `Effort` | select | `XS`, `S`, `M`, `L`; definitions in the `pos-bug-kill` skill, Step 3 |
+| `Effort` | select | `XS`, `S`, `M`, `L`; definitions in `grid.md` |
 | `Reproduction` | text | the steps, the account or space used (the team's test space, never a customer's), what is expected, what happens; for an in-app report, its marker `report:<id>` |
 | `Reported on` | date | when it was first reported |
 | `Source feedback` | relation to the base in `databases.feedback`, two-way | only when that base is configured |
@@ -49,16 +49,16 @@ A base created earlier by the core `pos-setup` skill has this same schema: nothi
 | `In progress` | a session is fixing it | the session that starts the fix |
 | `Requalified dev` | effort L: a project of its own, out of the bug kill. The page body holds the analysis (what the user sees, the verified cause at `file:line`, why it is a project) and the prompt ready to paste to start the build session | a bug kill, Steps 2 and 3 |
 | `Ready to deploy` | coded, tested and committed, not live yet; `Commit` is filled | the session that committed the fix |
-| `Released` | live; `Version` says in which release, or since when | at release, or at verification when the deployed code already fixes it |
+| `Released` | live, and watched for 15 minutes; `Version` says in which release, or since when | at release, or at verification when the deployed code already fixes it |
 | `Not reproduced` | a real attempt did not reproduce it | a bug kill, Step 4 only; never from reading code |
-| `Dropped` | a proven "not a bug"; a proven "Don't do" (a real defect whose fix brings nothing to a user and closes no real access, or costs more in risk than it brings); a test report from the team; or nobody remembers what it was. Never an entry the owner only called minor | anyone, with the reason in `Reproduction` |
+| `Dropped` | a proven "not a bug"; a proven "Don't do" (a real defect whose fix brings nothing to a user and closes no real access, or costs more in risk than it brings); a test report from the team; or nobody remembers what it was. Or the owner said never to do it. Never an entry the owner only called minor | anyone, with the reason in `Reproduction` |
 
 ### Where an entry comes from (`Source`)
 
 | Source | When |
 |---|---|
 | `User feedback` | a user told the team outside the product: a mail, a call, a message |
-| `Support` | a support session decided not to fix it at once |
+| `Support` | a support session did not fix it at once, or a customer's mail reported it |
 | `Interview / demo` | seen in an interview or a demo |
 | `In-app feedback` | a report made from inside the product; the entry carries its marker `report:<id>` |
 | `Audit` | an audit finding not handled at once |

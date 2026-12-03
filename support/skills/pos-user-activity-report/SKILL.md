@@ -1,193 +1,170 @@
 ---
 name: pos-user-activity-report
 description: >
-  A self-onboarding activity report on the latest sign-ups: for each new user, cross the product's
-  database (accounts, server event log, sessions, profile), the analytics timeline and what they said
-  to the product's AI assistant, assign an engagement cohort, write one entry per notable user in the
-  feedback base (Type = self-onboarding), and suggest a CRM action without writing the CRM. The tables
-  and events are read from the Support pivot (section 10). Manual: the owner runs it. Use when someone
-  says "activity report", "user activity report", "who signed up this week", "the latest sign-ups",
-  "how are the new users doing", "/pos-user-activity-report".
+  Read the real usage of the product: one named person or customer ("how does X use it", "did X try
+  Y?"), or the latest sign-ups. Crosses the product's database, the analytics timeline and what people
+  said to the product's AI assistant, gives each sign-up an engagement cohort, writes the feedback
+  entry and creates or updates the CRM record. Tables and events come from the Support pivot. Run by
+  the owner, never on a loop. Use when someone says "activity report", "who signed up this week", "the
+  latest sign-ups", "how are the new users doing", "analyse the usage of X", "has X tried Y",
+  "/pos-user-activity-report".
 ---
 
 # User activity report
 
-## Why this skill exists
+A product people sign up to alone has nobody in the loop. Without this report, the owner does not know
+**who** signed up, **where** they are, or **what to do** (follow up, cover the unit they explored, mark
+them lost). It turns the product's tracking into one clear point, a trace in the feedback base and an
+up-to-date CRM record. The owner runs it when they want to take stock.
 
-A product acquired self-serve has users who sign up alone, with no person in the loop. Without this
-report, the owner does not know **who** signed up, **where** they are (their engagement cohort), or
-**what to do** (follow up, cover the unit they explored, mark them lost). This skill turns the
-product's instrumentation into one actionable point, a trace in the feedback base, and a CRM
-suggestion.
-
-**Manual, never on a loop.** The owner runs it when they want to take stock.
-
-Rule numbers refer to the collaboration rules of `pos-core`, principles to its working principles.
-Sections of the Support pivot, `<pivots.dir>/product_support_context.md`, are cited by number: 4 The
-team, 10 Activity.
-
-## Read first
-
-1. **The product config:** `databases.feedback`, `databases.crm`, `analytics.provider`,
-   `analytics.project_id`, `pivots.dir`, `pivots.domain`, `product.team_language`.
-2. **The Support pivot,** sections 10 and 4.
-3. **The analytics memory and the database gotchas** the memory index names (the event catalogue,
-   where events fire, column names that surprise).
-4. **The `pos-tool-conventions` skill:** its rules, then its Supabase (or the product database's),
-   Amplitude and Notion references, before the first call of each tool.
-5. **The feedback base's schema:** `pos-core`, `skills/pos-setup/references/bases/feedback.md`. Its
-   property names are the OS's, in English.
-6. **The chain of work, BEFORE reading any data:** the stages of the user's work the product covers,
-   in the GTM pivot (`<pivots.dir>/product_gtm_context.md`, section 1, "Scope along the chain of
-   work"). Every gesture a user makes belongs to one stage, and some stages last months. The report
-   says which stage each user has reached and which path they follow. A figure about a function is
-   read only against the users who have reached that function's stage, never against all sign-ups.
-   Observed: two uses of a drafting function, a later stage, were read against thirty sign-ups and
-   concluded "they do not write", while most of them had not reached that stage. No GTM pivot, or
-   section 1 empty: say so, and give no rate of use for a function.
-
-Section 10 empty: say so, list what it must hold, and stop. Never guess a table or an event name.
+"Rule n" is a collaboration rule of `pos-core`. Sections of the Support pivot,
+`<pivots.dir>/product_support_context.md`, are cited by number: 4 The team, 10 Activity.
 
 ## Input
 
-The owner runs it, optionally with a window: "the last 7 days", "since Monday", "the last 20
-sign-ups", an email domain. **Without one: the default window of section 10** (7 days by default).
+- **A window:** "the last 7 days", "since Monday", "the last 20 sign-ups", an email domain. Without one,
+  the default window of section 10.
+- **A named person or customer:** `references/one-person.md`, read in full before any query. It replaces
+  steps 1, 3 and 5 of the pipeline.
 
-## Data sources (all grounded; invent nothing)
+## Read first
+
+1. **The product config:** `databases.*`, `analytics.*`, `pivots.dir`, `product.team_language`.
+2. **The Support pivot,** sections 10 and 4. Section 10 empty: say so, list what it must hold, and stop.
+   Never guess a table or an event name.
+3. **`usage.md` of the core rules** (rule 49), before reading a figure; the stages of the user's work in
+   the GTM pivot (`<pivots.dir>/product_gtm_context.md`, section 1); the list of what the product does,
+   when the memory index names one. No GTM pivot, or section 1 empty: say so, and give no rate of use.
+4. **The analytics memory and the database traps** the memory index names.
+5. **`pos-tool-conventions`:** its rules, then the database, analytics and Notion references, before the
+   first call of each.
+6. **The schemas of the feedback base and the CRM:** `pos-core`, `skills/pos-setup/references/bases/`
+   (`feedback.md`, `crm.md`). Property names are the OS's, in English.
+
+## Sources
+
+Every query is a SELECT, announced first (rule 34), within the limits the product sets for production
+queries.
 
 | Source | What | Where it is named |
 |---|---|---|
-| Accounts | the new sign-ups: ID, email, created, confirmed | section 10, Accounts |
-| Server event log | the server-side funnel: each action, its details, its date, its space, its user | section 10, Server event log |
-| Sessions | start, last heartbeat, end, duration, entry page, referrer, source. A column section 10 marks as empty (device, location) is read in the analytics instead. The duration is the time a tab stayed open, not working time | section 10, Sessions |
-| Profile | who the person is: name, organisation, role, country, last activity | section 10, Profile |
-| Analytics | the behavioural timeline per user (client events), with event properties: the views opened inside an item are often only in the page location property of the page view event | `analytics.project_id`; the user identified by the join key of section 10, never by email: a lookup by email can answer "not found" for a user who exists (`pos-tool-conventions`, Amplitude reference). An output too long to read is saved to a file and read by script |
-| Assistant conversations | what the user said to the product's AI assistant | section 10, Assistant conversations. **Only when there are some;** otherwise nothing is written |
-| Functions used | which functions the user used, stage by stage: the AI usage log and the business tables | section 10, Function use: each function read by its own marker, with its traps (a marker shared with another function, a row created by merely opening a page, which is not use) |
-| Server logs | the server-side course of a session (sign-up, assistant, views), when needed | section 10, or the logs memory the index names. **Only when there are some;** otherwise nothing is written |
+| Accounts | the sign-ups: ID, email, created, confirmed | section 10, Accounts |
+| Server event log | the server-side funnel: action, details, date, space, user | section 10, Server event log |
+| Sessions | start, last heartbeat, end, duration, entry page, referrer, source. A column section 10 marks as empty (device, place) is read in the analytics. The duration is the time a tab stayed open, not working time | section 10, Sessions |
+| Profile | who the person is | section 10, Profile |
+| Analytics | the timeline per user, with event properties. The views opened inside an item are often only in the page location | `analytics.project_id`, by the join key, never by email (a lookup by email can answer "not found" for a user who exists). Output too long: a file, read by script |
+| Assistant conversations | what the user said to the product's AI assistant, **and what it answered** | section 10. Only when there are some |
+| Functions used | which functions, stage by stage, each read by its own marker, with its traps (a marker shared with another function; a row that only means a page was opened) | section 10, Function use |
+| Failed jobs and requests | an import or a run that failed, a unit someone asked for that is not covered | section 10, Failed jobs and requests |
+| Server logs | the course of a session, when needed | section 10, or the logs memory. Only when there are some |
 
-Join every source on the **join key** of section 10, and check its traps there (an ID that looks the
-same and is not). Check the schema before any unusual query: wrong column names are the most common
-error.
-
-Every query is a SELECT, announced first (rule 34, `pos-tool-conventions` rule 2).
+Join every source on the **join key** of section 10, and check its traps there. Check the schema before
+any unusual query: wrong column names are the most common error.
 
 ## Cohorts
 
-Unless section 10 sets its own, the default cohorts, written with the **event roles** of section 10:
+The default ones, unless section 10 sets its own, in the **event roles** of section 10:
 
 | Cohort | Definition |
 |---|---|
-| **Never engaged** | sign-up confirmed AND no "first exploration of a unit" AND more than 7 days since sign-up |
-| **Explorer stuck** | at least one "first exploration of a unit" AND not Committed AND more than 21 days since the last session |
-| **Uncovered interested** | at least one exploration of a unit **the product does not cover yet** (section 10, Uncovered unit), with intent (a long view, an interaction with a call to action, or a return visit) AND no covered unit used |
+| **Never engaged** | sign-up confirmed, no "first exploration of a unit", more than 7 days since sign-up |
+| **Explorer stuck** | at least one "first exploration of a unit", not Committed, more than 21 days since the last session |
+| **Uncovered interested** | at least one exploration of a unit **the product does not cover yet**, with intent (a long view, a click on a call to action, a return visit), and no covered unit used |
 | **Committed** | emitted "activation" |
 | **Habit user** | at least 3 "session start" in 14 days |
-| **Power user** | at least 5 "deep usage" events, or one deep run, in 30 days (often absent from early instrumentation) |
-| **At risk** | (Engaged or Committed) AND more than 21 days since the last session |
+| **Power user** | at least 5 "deep usage" events, or one deep run, in 30 days (often absent from early tracking) |
+| **At risk** | Engaged or Committed, more than 21 days since the last session |
 
-A user who just signed up, with no signal yet (too recent for Never engaged), is **Fresh, too early**:
-do not force a cohort, say so.
+Just signed up, no signal yet: **Fresh, too early**. Do not force a cohort; say so.
 
 ## Pipeline
 
-1. **List the sign-ups** in the window from the accounts table: ID, email, created, confirmed.
-   Leave out the team's accounts (section 4).
+1. **List the sign-ups** of the window: ID, email, created, confirmed. Leave out the team (section 4).
 2. **For each user, cross:**
-   - the server event log: which actions, when, so where they dropped off. Sign-up started and never
-     confirmed: **a suspected mail deliverability problem**, grouped by email domain. Confirmed and no
-     space created: dropped at onboarding. A space created and no activation: not activated. The
-     funnel steps and what each means are in section 10;
-   - the sessions: how many, total duration, entry page, referrer and source; device and country from
-     the analytics when the sessions table leaves them empty;
-   - the profile: who this person is;
-   - the analytics timeline: which units they explored, with what intent;
-   - the functions used, each by its marker of section 10, placed in its stage of the chain of work;
-   - the assistant conversations, when there are some.
-3. **Assign the cohort** (the table above).
-4. **Infer the persona** from the role or profile when it can be identified, among the options of the
-   feedback base's `Persona` property. Otherwise leave it empty.
-5. **Write one feedback entry per notable user** (below). Group the "Fresh, too early" users with no
-   signal into one line of the summary rather than a page each.
-6. **Suggest a CRM action,** in the entry's body, without writing the CRM (below).
-7. **Write the summary for the owner** (Output).
+   - the server event log: which actions, when, so where they stopped. Sign-up started and never
+     confirmed: **a suspected mail delivery problem**, grouped by email domain. Confirmed, no space:
+     stopped at onboarding. A space, no activation: not activated. Section 10 says what each step means;
+   - the sessions: how many, total duration, entry page, source; device and country from the analytics
+     when the table leaves them empty;
+   - the profile, the analytics timeline (which units, with what intent), the functions used, each placed
+     in its stage of the chain of work, and the assistant conversations.
+3. **Assign the cohort.**
+4. **Infer the persona** from the role or profile, among the feedback base's options; otherwise empty.
+5. **Write one feedback entry per notable user.** The "Fresh, too early" users with no signal go in one
+   line of the summary.
+6. **Create or update their CRM record.**
+7. **A unit asked for and not covered:** look it up yourself (rule 5 below) before proposing anything.
+8. **Write the summary for the owner.**
 
-## Writing to the feedback base
+## The feedback entry
 
-The base is `databases.feedback`. Empty: say "`databases.feedback` is not configured", give the
-entries in the report as text, and offer the core `pos-setup` skill to create it.
-
-Announce the write, then create one page per engaged or notable user (never for the fresh ones with no
-signal), with the data source as its parent; fetch each back (`pos-tool-conventions` rule 7).
-
-Properties (the OS names, `feedback.md`):
+Base `databases.feedback`. Empty: say it is not configured, give the entries in the report, and offer
+`pos-setup`. Announce the write, create the page with the data source as its parent, fetch it back
+(`pos-tool-conventions` rule 7).
 
 ```
-Name     : "<first and last name, or the email> (<organisation if known>) (self-onboarding)"
-Type     : "self-onboarding"          (the option exists in the OS schema)
+Name     : "<name, or email> (<organisation if known>) (self-onboarding)"
+Type     : "self-onboarding"
 Persona  : one of the base's options when it can be identified, otherwise empty
 Date     : the sign-up date, YYYY-MM-DD
 Tags     : ["Onboarding"] (+ "Usage" when there is real activity)
-Verbatim : the most telling thing said to the assistant (200 characters at most) WHEN there is one, otherwise empty
+Verbatim : the most telling thing said to the assistant (200 characters at most), otherwise empty
 ```
 
-Body:
+Body: **Profile** (role, organisation, professional ID if any, country, entry page and source).
+**Funnel** (where they are or stopped, with timestamps and their timezone). **Stage and path.**
+**Cohort,** and why. **Mail delivery,** flagged when a sign-up on an institutional domain was started and
+never confirmed. **What they said to the assistant,** or "No conversation with the assistant".
+**Action** (the CRM record).
 
-- **Profile:** who (role, organisation, public researcher or professional ID if any, country), where
-  they came from (entry page, source).
-- **Funnel:** where they are, or where they dropped off, with the timestamps (in the analytics
-  project's timezone, stated).
-- **Stage and path:** the stage of the chain of work they have reached, and their path (Read first,
-  item 6).
-- **Cohort:** the cohort assigned, and why.
-- **Deliverability signal:** sign-up started and never confirmed on an institutional domain: flagged
-  explicitly.
-- **What they said to the assistant,** when there is something; otherwise "No conversation with the
-  assistant".
-- **Suggested action** (CRM below).
+## The CRM record
 
-## CRM: a suggestion, never a write
+Base `databases.crm`; writing it is tracking, so it needs no go (rule 16). Empty: the action is only
+suggested in the entry's body. For each notable user:
 
-The feedback base has a `Contact CRM` relation to `databases.crm`. **By default, the CRM is never
-written.** The entry's body **suggests**:
+- search the contact first (email, name, organisation); it exists: update it; otherwise create it;
+- `Name`, `Org`, `Email`, `Status` (`In trial`, `Active` or `Lost/dropped`, from the cohort), `Source`
+  (`Inbound` for a self-onboarding), `Motion` (the product's inbound one), `Persona`, `Contact mode`
+  (`1:1 owner` by default: a sign-up never enters an automatic sequence), `Last touch` (the sign-up or
+  the last activity), `Next step`, `Notes`. A value the base already holds and the data does not
+  contradict stays;
+- link the feedback entry through `Interactions`.
 
-- the status to set, from the cohort (in trial, active, lost);
-- the action (follow up by email, offer to cover the unit they explored with intent, mark lost when
-  Never engaged for more than 14 days).
+Tell the owner afterwards, with the link. A message to send still waits for their validation (rule 48).
 
-The owner applies it in the CRM. When the user matches a contact already known (in the feedback base
-or the CRM), say so in the entry.
+## Output (10 to 15 lines)
 
-## Output (for the owner, 10 to 15 lines)
-
-At the end of the run, in `product.team_language`, status first (rule 22):
+In `product.team_language`, status first (rule 22). A named person: `references/one-person.md`, point 4.
+Sign-ups:
 
 - **N sign-ups** in the window, by cohort and by stage of the chain of work.
 - **The 2 or 3 users to act on first** (Uncovered interested: cover their unit; Committed: build on it;
-  a suspected deliverability problem on an institutional domain).
-- **The deliverability signal** in aggregate: how many sign-ups started and never confirmed, by domain.
-- **Links** to the entries created.
+  a suspected mail delivery problem on an institutional domain).
+- **Mail delivery,** in total: sign-ups started and never confirmed, by domain.
+- **Links** to the feedback entries and CRM records.
 
 ## Rules
 
-1. **Never invent:** no quote, cohort or action that the data does not support. No signal: say so
-   ("Fresh, too early").
-2. **Check the schema before querying** (the join key and its traps, the column names of section 10).
-3. **Client events can be missing** (fired only from production, dropped by ad blockers; section 10).
-   An empty timeline is not inactivity: rely on the database, and cross two sources before writing a
-   fact (`pos-tool-conventions`, Amplitude reference, section 4).
-4. **No customer name in a generic insight.** The named report stays in the user's own entry.
-5. **Don't flood the base:** one page per notable user, the fresh ones with no signal in one line of
-   the summary.
-6. **Cross with what exists:** a user who matches a known contact (feedback base or CRM) is said.
-7. **The CRM is a suggestion only.**
-8. **A figure is read against its stage:** a rate of use of a function counts only the users who
-   have reached that function's stage of the chain of work (Read first, item 6).
+1. **Never invent** a quote, a cohort or an action the data does not support.
+2. **Client events can be missing** (fired only in production, dropped by ad blockers). An empty timeline
+   is not inactivity: rely on the database, and cross two sources before writing a fact.
+3. **The entry, the record and the report are internal: they keep the names** (rule 41). A user who
+   matches a known contact is said, and their record is updated.
+4. **Stages nest inside each other: say the highest one reached,** never the list of what depends on it.
+   When the functions of a stage only exist inside an item, "no item created" says it all; "no item, no
+   evaluation, no export" mixes the levels. Say each user's stage and path, and read a rate of use only
+   against those who reached the stage (rule 49).
+5. **A unit the product does not cover is found by you, never by asking the user for its documents.**
+   Look in the product's own base first (and its last sync date), then in the official sources
+   section 10 names. The report says which case it is: in the base; published but not in the base; or
+   not published at all.
+6. **Read the assistant's answers, not only the questions.** A defect seen in the thread (a file it
+   refuses to read, a rating that flips, the wrong unit quoted) is filed in the same turn
+   (`pos-fix-backlog`, `Source` = `Dev session`, linked by `Source feedback`).
+7. **Don't flood the base:** one page per notable user.
 
 ## How it fits
 
-| Skill | Relation |
-|---|---|
-| `pos-support` | same sources (database and analytics) to rebuild one user's journey; another purpose |
-| `pos-fix-backlog` | a bug seen while reading a journey is filed there (`Source` = `Dev session`) |
-| The Discovery module | reads the entries this skill writes in the feedback base |
+`pos-support` sends every question about usage here, and rebuilds one user's journey itself only to
+understand a bug. The Discovery module reads the entries this skill writes, and its voice of the
+customer uses the sources above.

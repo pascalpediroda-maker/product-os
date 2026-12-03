@@ -152,7 +152,7 @@ paragraphs, headings and lists. The traps:
   Use a database ID only when the database has a single data source, and never `page_id` for a
   database.
 - Up to 100 pages per call; split larger batches.
-- Search before creating: you cannot delete a duplicate (section 5).
+- Search before creating: a duplicate is deleted only when the owner asks (section 5).
 - No destination named: create a private draft (`creation_mode: "draft"`) and say that it is private.
 - **Never nest a page under another without the owner's agreement.** Don't set a parent or sub-item
   relation (any self-relation that nests rows) on creation or update unless the owner asked for it or
@@ -189,10 +189,9 @@ the names, types and options it returns. `DROP COLUMN` erases the column's value
     a go, read and keep the affected rows (page id and value), change the options, write each value back
     with `update_properties`, and check;
   - to add an option, list every current option plus the new one.
-- **Status columns**: their options cannot be changed through the MCP. The DDL takes `STATUS` without
-  an option list, and changes failed (observed). Plan with the existing options, or ask the owner to
-  change them in the UI. Notion's REST API documents status option updates; whether the MCP will expose
-  them is to verify.
+- **Status columns**: plan with the existing options. `notion-update-data-source` can now change them
+  (`ALTER COLUMN "<name>" SET STATUS(...)`), but an option left out of the list is removed: it is the
+  owner's decision, and the statement lists every option to keep.
 
 ### Unique IDs
 
@@ -230,8 +229,7 @@ the names, types and options it returns. `DROP COLUMN` erases the column's value
 
 | You want to | Through the MCP | Do instead |
 |---|---|---|
-| delete or trash a page | no operation exists: the update commands have no trash, only a data source can be trashed | rename the page with a warning prefix through `update_properties` (for example `[TO DELETE] <title>`) and tell the owner to delete it in the UI. Don't hunt for a delete call. |
-| change a status column's options | not possible (observed) | the owner changes them in the UI |
+| delete a page on your own initiative | `notion-delete-pages` exists (it moves pages to the trash, they can be restored), but only for the exact pages the owner asks to delete, never to clean up or deduplicate | rename the page with a warning prefix through `update_properties` (for example `[TO DELETE] <title>`) and tell the owner |
 | rename a select option and keep its values | not possible | the owner renames it in the UI, or read, change, write back (section 4) |
 | write a unique ID number | not possible | nothing: Notion assigns it |
 | merge table cells | not possible | the owner merges them in the UI |
@@ -252,7 +250,7 @@ Before each write:
 - [ ] Rich text rewritten from rows mode or a fetch, never from SQL output.
 - [ ] Select options: no comma in a name; names final before import; no option renamed on a base with
       values without a go.
-- [ ] Not trying to delete a page or to change status options.
+- [ ] No page deleted and no status option changed without the owner asking for exactly that.
 - [ ] Background task awaited; result fetched and checked.
 - [ ] Property changes in their own `update_properties` call, checked by a fetch.
 - [ ] No priority or status written in the page's text.

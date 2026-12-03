@@ -19,21 +19,21 @@ added. The full sequence and the choice of scope are in the [root README](../REA
 
 - **No bug found is lost.** A bug is fixed in the session that sees it, or it is filed in the fix
   backlog with enough to pick it up cold. Never left in a conversation.
-- **A bug kill empties the backlog one entry at a time, ships the fixes as a minor fix release, and
-  closes the loop with customers.** Each entry is verified alone against what is deployed, its answer
-  looked for before any question, presented to the owner, fixed with a test that failed first; the
-  fixes ship together on the owner's go, are checked live, and every customer who reported one has a
-  message drafted for the owner to send.
-- **One customer signal is handled end to end, from its memory.** A report, a bug, a stuck user or a
-  drifting AI agent is triaged, reproduced, fixed at the root and left with a regression test; a
-  missing function goes to the build instead of being patched as a fix.
+- **A signal goes to the right skill in the same turn.** `pos-support` says in one sentence what it is
+  and starts the skill that handles it; a missing function goes to the build instead of being patched
+  as a fix.
+- **Bugs are fixed one at a time, one bug alone or a whole session.** Each one is checked against what is
+  deployed, its answer looked for before any question, presented to the owner, fixed on one go (already
+  given when the owner states the bug as a fact) with a test that failed first, shipped on the owner's
+  go, watched once live, and every person who reported one has a message drafted for the owner to send.
 - **Help content follows the product.** An article is written from the code, illustrated with
   screenshots stored privately, and the copy the product's AI reads is re-ingested with it; a commit
   that touches a watched screen says so.
-- **The owner knows who signed up and where they stand,** from the database and the analytics crossed,
-  never from one source alone.
+- **The owner knows who signed up, where they stand, and how a named person uses the product,** from the
+  database and the analytics crossed, never from one source alone, with the feedback entry and the CRM
+  record up to date.
 - **Nothing reaches a customer or production without the owner.** Messages are drafts, the push
-  waits for an explicit go, the CRM is only suggested, and the in-app reports store is only read for
+  waits for an explicit go, and the in-app reports store is only read for
   customers: only the team's own reports are marked handled when their fix goes live.
 
 ## What it contains
@@ -41,12 +41,12 @@ added. The full sequence and the choice of scope are in the [root README](../REA
 | Piece | Where | What it does |
 |---|---|---|
 | Support pivot | `templates/product_support_context.md` | the product's support facts: channels and the mail searches that find them, in-app reports and the query that lists them, the fix backlog's ID prefix, the `Area` list and the memory each area loads, who is the team, how a customer is told, the priority rule, how a fix release ships and is read once live, where bugs are reproduced, where the help center lives and the paths that make it stale, where users' activity is read |
-| `pos-support` | `skills/pos-support/` | the support router: a session about one signal (a customer report, a bug, a stuck user, a help center gap, an AI agent that drifts) starts here. Loads only the Support pivot, the fix backlog, the area's memory and the support connectors, triages, routes to the right specialist, and follows RED -> GREEN -> REFACTOR. A missing function goes to the build |
-| `pos-fix-backlog` | `skills/pos-fix-backlog/` | creates the fix backlog base in Notion, or checks an existing one; files an entry after searching for a duplicate; moves and closes entries. The base every other support skill reads and writes |
+| `pos-support` | `skills/pos-support/` | the door to support: reads the memory a signal needs, says in one sentence what it is, and starts the skill that handles it. Fixes nothing itself. Annex: how a user's journey is rebuilt |
+| `pos-fix-backlog` | `skills/pos-fix-backlog/` | files an entry after searching for a duplicate; moves and closes entries; creates the fix backlog base in Notion, or checks an existing one. Annexes: the schema, the base, the severity, effort and priority grid |
 | The schema | `skills/pos-fix-backlog/references/schema.md` | the backlog's properties, statuses, sources, the creation statement, and the Notion traps that bite on creation |
-| `pos-bug-kill` | `skills/pos-bug-kill/` | a session that files the in-app reports and the bugs received by mail, takes one entry at a time in the angle the owner chose (by priority, by area, quick burn), verifies it against the deployed reference, presents it, fixes it on the owner's go in RED -> GREEN -> REFACTOR, then ships the fixes as a minor fix release on a go and closes the loop |
-| `pos-kb-article` | `skills/pos-kb-article/` | the help center pipeline: read the code, write the article, capture and look at the screenshots, store them privately (signed URLs only, never a public bucket), sync and re-ingest the copy the product's AI reads, update the work center |
-| `pos-user-activity-report` | `skills/pos-user-activity-report/` | the latest sign-ups, each crossed between the database and the analytics, placed in its stage of the chain of work and given an engagement cohort, written to the feedback base; a CRM action suggested, never written |
+| `pos-bug-kill` | `skills/pos-bug-kill/` | fixes one bug, from its cause to the message to the person; or empties the backlog in a session (files the in-app reports and the bugs received by mail, takes one entry at a time in the angle the owner chose, ships the fixes together). RED, GREEN, REFACTOR. Annexes: checking an entry, taking in the reports, the fix procedure, the release, what to do when something is missing |
+| `pos-kb-article` | `skills/pos-kb-article/` | the help center pipeline: read the code, write the article, capture and look at the screenshots, store them privately (signed URLs only, never a public bucket), sync and re-ingest the copy the product's AI reads, update the work center. Annexes: the article model, the screenshots |
+| `pos-user-activity-report` | `skills/pos-user-activity-report/` | the usage of a named person, or the latest sign-ups, each crossed between the database and the analytics, placed in its stage of the chain of work and given a cohort; the feedback entry written, the CRM record created or updated. Annex: one person |
 | Help content hook | `hooks/check-kb-update.mjs` | after a commit, reminds when the changed files match the paths Support pivot section 9 watches: an article, the AI's copy or a screenshot may be stale. Reminds only; never blocks |
 
 ## Fill these first
@@ -60,14 +60,15 @@ added. The full sequence and the choice of scope are in the [root README](../REA
 Worth filling too:
 
 - `databases.crm`: without it, `Customer to notify` does not exist and the customers to tell are only
-  listed in the report.
+  listed in the report, and the activity report only suggests the CRM action.
 - `databases.feedback`: without it, an entry cannot point to the feedback it came from, and the
   activity report gives its entries as text.
 - `analytics.provider` and `analytics.project_id`: without them, a user's journey and the activity
   report rest on the database alone, and say so.
 - Support pivot sections 9 and 10: without them, `pos-kb-article` asks where the help center lives,
   the help content hook stays silent, and `pos-user-activity-report` stops before its first query.
-- A reading gate entry, so a bug kill cannot act before it has read its pivot:
+- A reading gate entry, so a bug kill cannot act before it has read its pivot (the core already requires
+  the rules files of each skill, `core/rules/required.json`):
 
   ```json
   "reading_gate": {
