@@ -38,9 +38,9 @@ handoffs). To know where the product is in its path and which router comes next:
 | a feature with the full team | `/pos-dev`, whose lead is the session itself |
 | check a table's access policies, both ways | `/pos-check-rls` |
 | close a step: tests, interface gate, risk card before a push, commit, report | `/pos-post-impl-checklist` |
-| audit the code on seven axes | `/pos-audit` |
+| audit the code, on one axis or all seven | `/pos-audit` |
 | define or evolve the visual identity and its tokens | `/pos-visual-identity` |
-| a mockup of a screen, built on snapshots of the real pages and passed through five gates before anyone sees it; for any skill that asks for one | `/pos-mockup` |
+| a mockup of a screen, built on snapshots of the real pages and passed through its gates before anyone sees it; for any skill that asks for one | `/pos-mockup` |
 | migrations and access policies | `db-engineer` |
 | routes, server logic, LLM calls | `backend-dev` |
 | screens and components | `frontend-dev` |

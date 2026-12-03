@@ -648,7 +648,7 @@ describe('reading gate: the rules of the OS', () => {
   test('every file named in required.json exists, and every command pattern compiles', () => {
     const required = JSON.parse(readFileSync(rule('required.json'), 'utf8'));
     for (const name of [...Object.values(required.skills).flat(), ...required.commands.flatMap((c) => c.rules)]) {
-      assert.ok(existsSync(rule(name)), name);
+      assert.ok(existsSync(name.startsWith('build:') ? join(PLUGIN, '..', 'build', 'rules', name.slice(6)) : rule(name)), name);
     }
     for (const c of required.commands) assert.doesNotThrow(() => new RegExp(c.match, 'i'));
   });
@@ -662,6 +662,16 @@ describe('reading gate: the rules of the OS', () => {
     assert.equal(decisionOf(s.tool('Bash')), 'deny');
     s.read(rule('usage.md'));
     assert.equal(s.tool('Bash').json, null);
+  });
+
+  test('a rule of the build plugin is asked when that plugin is beside the core, and dropped when it is not', () => {
+    const p = makeProduct({ config: config({ skills: {} }), memory: MEMORY });
+    const ctx = contextOf(session(p, 'dev', withPlugin(p)).skill('pos-dev'));
+    assert.match(ctx, /rules: build:saas-rules\.md/);
+    const alone = makeProduct({ config: config({ skills: {} }), memory: MEMORY, files: { 'plugin/rules/required.json': '{"skills":{"pos-dev":["engineering.md","build:saas-rules.md"]}}', 'plugin/rules/engineering.md': 'x' } });
+    const without = contextOf(session(alone, 'dev2', { ...alone.env, CLAUDE_PLUGIN_ROOT: join(alone.root, 'plugin') }).skill('pos-dev'));
+    assert.match(without, /rules: engineering\.md/);
+    assert.doesNotMatch(without, /saas-rules/);
   });
 
   test('a push needs the release rules, whatever the skill; a message that quotes it does not', () => {

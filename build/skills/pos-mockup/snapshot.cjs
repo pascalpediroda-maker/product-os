@@ -1,6 +1,6 @@
 // Snapshot of the product's real pages: one PNG and one standalone HTML per page (its real DOM and
 // CSS, fonts and images inlined, scripts removed). A mockup of an existing screen starts from this HTML.
-// Needs the dev server running (Build pivot T1) and a fresh test session (the test setup of Build pivot
+// Needs the dev server running (rule T1 of this plugin) and a fresh test session (the test setup of Build pivot
 // section 10). The session state file is read from the product config, key `build.test_auth_state`
 // (a path relative to the repository). Read only: it never clicks anything that writes.
 //

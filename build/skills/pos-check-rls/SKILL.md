@@ -1,20 +1,20 @@
 ---
 name: pos-check-rls
 description: >
-  Check row-level security (RLS) on the product's database tables in both directions: what is
-  blocked that should not be, and what is open that should not be. Per-table and whole-schema
-  queries, the exposure of SECURITY DEFINER functions, the fix patterns, and the public-surface
-  invariant test kept green. Run it automatically on any new route that queries a table, any new
-  query, any new or seeded table, any unexpected empty result, any schema change; or when someone
-  says "check RLS", "check the policies", "why is my query empty", "/pos-check-rls".
+  Check row-level security (RLS) on the product's database tables in both directions: what is blocked
+  that should not be, and what is open that should not be. Bounded queries per table and for the whole
+  schema, the exposure of SECURITY DEFINER functions, the fix patterns to propose. Reads and proposes,
+  never changes a right on its own. Run it automatically on any new route that queries a table, any new
+  query, any new or seeded table, any unexpected empty result, any schema change; or on "check RLS",
+  "check the policies", "why is my query empty", "/pos-check-rls".
 ---
 
 # Check row-level security
 
-Codes such as S16 refer to the rules of the Build pivot, `<pivots.dir>/product_build_context.md`;
-section numbers to its product sections. The queries below are written for Postgres with the
-Supabase roles (`anon` for the publishable key, `authenticated` for a signed-in user,
-`service_role` for the server).
+Codes such as S16 are rules of this plugin (`${CLAUDE_PLUGIN_ROOT}/rules/saas-rules.md`); "section N" is a
+section of the Build pivot, `<pivots.dir>/product_build_context.md`. The queries are written for Postgres with
+the Supabase roles (`anon` for the publishable key, `authenticated` for a signed-in user, `service_role` for
+the server).
 
 ## When to run this check
 
@@ -26,27 +26,28 @@ Automatically, whenever you:
 4. get an unexpected empty result from a query;
 5. touch the schema at all; then also read the database's security advisors.
 
-Run every query below as rule S15 says: inside a transaction that starts with a short statement
-timeout. Use the database connector found in the session (`pos-tool-conventions`, Supabase
-reference).
+This check reads, then proposes. It never changes rights on its own ("A finding and its fix" below). Every
+query runs inside a transaction that starts with a short statement timeout (S15), through the database
+connector of the session (`pos-tool-conventions`, Supabase reference).
 
 ## Read this first: the two failure modes
 
-This check used to look for one thing only, "why is my query empty", and its fix patterns all opened
-access. That framing cost months: dozens of tables sat with RLS disabled, readable AND writable with
-the publishable key, and the check would have reported them as fine, because nothing was blocked.
+Asking only "why is my query empty" misses the second one. Dozens of tables sat with RLS disabled, readable and
+writable with the publishable key, for months: the advisors listed them, and nobody looked, because nothing was
+blocked.
 
 | Symptom | What it means | Direction of the fix |
 |---|---|---|
 | a query returns empty for a signed-in user | a policy is missing or too narrow | add a SELECT policy for `authenticated` |
 | `relrowsecurity = false` | **the table is exposed**: anon can read, insert, update, delete | enable RLS, then write the policies the feature needs |
 
-A table with RLS enabled and NO policy is not broken: it is closed to everyone except the service
-role (the server). That is the safe default.
+A table with RLS enabled and no policy is not broken: it is closed to everyone except the service role (the
+server). That is the safe default.
 
 ## What to check
 
 ```sql
+begin; set local statement_timeout = '5s';
 SELECT
   c.relname AS table_name,
   c.relrowsecurity AS rls_enabled,          -- false = EXPOSED, treat as a finding
@@ -68,34 +69,65 @@ FROM pg_class c
 LEFT JOIN pg_policy pol ON pol.polrelid = c.oid
 WHERE c.relname = '<table_name>'
   AND c.relnamespace = 'public'::regnamespace;
+rollback;
 ```
 
 Whole-schema sweep (it should return zero rows):
 
 ```sql
+begin; set local statement_timeout = '5s';
 SELECT c.relname
 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = 'public' AND c.relkind IN ('r','p') AND NOT c.relrowsecurity;
+rollback;
+```
+
+A function declared `SECURITY DEFINER` bypasses RLS entirely: check those too.
+
+```sql
+begin; set local statement_timeout = '5s';
+SELECT p.proname, p.prosecdef,
+       has_function_privilege('anon', p.oid, 'EXECUTE') AS anon_exec,
+       has_function_privilege('authenticated', p.oid, 'EXECUTE') AS auth_exec
+FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public' AND p.prosecdef;
+rollback;
 ```
 
 ## What to look for
 
-- **RLS disabled:** a finding, not a convenience. Enable it. When the product has an event trigger
-  that enables RLS on new tables (Build pivot section 6), new tables get it automatically.
-- **RLS enabled, no policy:** closed to the API roles, server-side access only. Fine when every
-  consumer is server-side; a bug when a screen reads the table with the user's session.
+- **RLS disabled:** a finding, not a convenience. Its fix is to enable it. When the product has an event trigger
+  that enables RLS on new tables (section 6), new tables get it automatically.
+- **RLS enabled, no policy:** closed to the API roles, server-side access only. Fine when every consumer is
+  server-side; a bug when a screen reads the table with the user's session.
 - **A policy with `USING (false)`:** blocks everyone (the service-role-only pattern).
-- **No SELECT policy for `authenticated`:** server routes that use the user's session and client
-  components both come back empty, silently.
-- **No SELECT policy for `anon`:** matters only when a truly public page reads the table WITHOUT the
-  admin client. Check how public pages read before opening anything: they often go through the
-  server's admin client (S8).
-- **A write policy for `authenticated`:** justify it. When the only writer is the server, there must
-  be none.
+- **No SELECT policy for `authenticated`:** server routes that use the user's session and client components both
+  come back empty, silently.
+- **No SELECT policy for `anon`:** matters only when a truly public page reads the table without the admin
+  client. Check how public pages read before opening anything: they often go through the server's admin client
+  (S8).
+- **A write policy for `authenticated`:** justify it. When the only writer is the server, there must be none. The
+  policies of a new table are yours to write: read access only for the roles that truly need it.
+- **A definer function that does not check its caller itself** (a membership helper, `auth.uid() = ...`): a
+  finding, it runs with its owner's rights. Such functions were found callable with the publishable key.
 
-## Common fix patterns
+## A finding and its fix
 
-The membership helpers named below are the ones Build pivot section 4 lists for each tenant level.
+Report the RLS status and the issues found in both directions: what is blocked that should not be, and what is
+open that should not be.
+
+1. **Write what a caller obtains today**, with the query and its answer. Nothing more than it already sees: leave
+   it. "Exposed" is not "dangerous".
+2. **Show the migration to the owner and wait for the go on it**: on its own line of the risk card
+   (`pos-post-impl-checklist`, Gate 5b), with its rollback, never inside the go of a code batch (S16).
+3. **After the go**, apply it through the connector's migration operation, and keep the public-surface invariant
+   test of section 6 green: it fails on any table without RLS, on any server-only function that regains anon or
+   authenticated EXECUTE, and when the RLS event trigger is removed. When the product has no such test yet, say
+   so in the report.
+
+## Common fix patterns (to propose)
+
+The membership helpers are the ones section 4 lists for each tenant level.
 
 ```sql
 -- Reference or global table: every signed-in user reads, nobody writes but the server
@@ -111,36 +143,12 @@ CREATE POLICY <table>_tenant_read ON public.<table>
   FOR SELECT TO authenticated USING (<top_level_membership_helper>(<top_level>_id));
 ```
 
-A function declared `SECURITY DEFINER` bypasses RLS entirely: check those too.
-
-```sql
-SELECT p.proname, p.prosecdef,
-       has_function_privilege('anon', p.oid, 'EXECUTE') AS anon_exec,
-       has_function_privilege('authenticated', p.oid, 'EXECUTE') AS auth_exec
-FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-WHERE n.nspname = 'public' AND p.prosecdef;
-```
-
-A definer function that does not check its caller must be revoked:
+A definer function that does not check its caller itself, whether you just wrote it or found it open:
 
 ```sql
 REVOKE ALL ON FUNCTION public.<fn>(<types>) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.<fn>(<types>) TO service_role;
 ```
 
-Revoking `anon` and `authenticated` without `PUBLIC` changes nothing: Postgres grants EXECUTE to
-PUBLIC by default.
-
-**Before revoking or closing anything that is in service,** write what a caller obtains today: if the
-answer is "nothing more than it already sees", there is nothing to close. A change to the rights or
-policies of what is in service is a behaviour-changing migration (S16): it goes on its own line of
-the risk card (`pos-post-impl-checklist`, Gate 5b), with its rollback, and is not applied before the
-go that names it.
-
-## Output
-
-Report the RLS status and the issues found in both directions: what is blocked that should not be,
-and what is open that should not be. Fix through the connector's migration operation, then keep the
-public-surface invariant test of Build pivot section 6 green: it fails on any table without RLS, on
-any server-only function that regains anon or authenticated EXECUTE, and when the RLS event trigger
-is removed. When the product has no such test yet, say so in the report.
+Revoking `anon` and `authenticated` without `PUBLIC` changes nothing: Postgres grants EXECUTE to PUBLIC by
+default.

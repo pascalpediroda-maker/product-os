@@ -1,13 +1,12 @@
 ---
 name: pos-mockup
 description: >
-  Make a mockup of a product screen (a step-by-step HTML to scroll through, or a single screen), for
-  the owner or for users: start from snapshots of the REAL pages in the test space, retouch only what
-  the function changes, and pass five gates before showing anything (automatic contrast, side by side
-  with the app, components copied element by element, the information inventory, a fidelity review by
-  the UX agent). Applies to every mockup, whichever skill asks for it (framing, build, spec, support).
-  Use when someone says "mockup", "mock it up", "show me the screen", "redo the mockup", "a prototype
-  to click through", "/pos-mockup".
+  Make a mockup of a product screen (a step-by-step HTML to scroll through, or a single screen), for the
+  owner or for users: list the gestures and the screens that already have them, start from snapshots of the
+  REAL pages in the test space, retouch only what the function changes, and pass six gates before showing
+  anything (gestures, contrast, side by side with the app, components copied, information inventory, review
+  by the UX agent). For every mockup, whichever skill asks for it. Use for "mockup", "mock it up", "show me
+  the screen", "redo the mockup", "a prototype to click through", "/pos-mockup".
 ---
 
 # Mockup
@@ -23,19 +22,19 @@ Two defects come back in mockups, and they are the same every time:
   dark text on the band.
 
 Both passed the session's review and the UX agent's, which checked the decisions and the figures,
-never the fidelity nor the legibility. The rule "start from the real capture" lived in one framing
-skill only; it lives here now, and every mockup goes through this skill.
+never the fidelity nor the legibility. So every mockup goes through this skill.
 
-Rule numbers refer to the collaboration rules of `pos-core`, and codes such as S11 or T1 to the rules
-of the Build pivot, `<pivots.dir>/product_build_context.md`.
+"Rule N" is a collaboration rule of `pos-core`; codes such as S11 or T1 are the rules in
+`${CLAUDE_PLUGIN_ROOT}/rules/`; "section N" is a section of the Build pivot,
+`<pivots.dir>/product_build_context.md`.
 
 ## Mandatory reads
 
-- **The design system file** (Build pivot section 8): tokens, components, states, typography.
-- **Build pivot T1 and section 10:** the dev server port (a queue between sessions), the test setup
+- **The design system file** (section 8): tokens, components, states, typography.
+- **T1 (`test-rules.md`) and section 10:** the dev server port (a queue between sessions), the test setup
   and the test space.
 - **The product's `CLAUDE.md`:** the evidence folder (rule 25) and the test space (rule 32), and the
-  rule on structural interface choices (`pos-build`, DO).
+  rule on structural interface choices (`pos-build`, its `design-before-code.md`, part 4).
 
 ## Config
 
@@ -67,12 +66,24 @@ never a customer's space, even read only.
   case often already has its precedent (a refusal dialog, a paywall, a floating alert, a job-status
   component). Name that precedent in writing, or write that nothing covers the case, with what was
   searched.
-- **The problem goes to `prd-ux` first, in the background, WITHOUT the session's idea:** what the
-  user lives, the constraints, the owner's remarks. The UX agent proposes the pattern; the session
-  judges it; then it builds. A UX review made afterwards on the session's idea does not replace this
-  step. (A permanent five-line warning was drawn under a document row without reading the design
-  system, which already had the refusal dialog for the same kind of case; the UX agent, briefed on
-  that idea, validated it. The owner: "very big, not manageable".)
+- **The problem goes to `prd-ux` first, in the background, without the session's idea:** what the user lives,
+  the constraints, the owner's remarks. The UX agent proposes the pattern; the session judges it; then it
+  builds. A UX review made afterwards on the session's idea does not replace this step. (A permanent five-line
+  warning was drawn under a document row without reading the design system, which already had the refusal
+  dialog for the same kind of case; the UX agent, briefed on that idea, validated it.)
+- **The gestures before the screens.** Before writing to the UX agent, list each gesture the screen asks for
+  (write a text, choose, save, cancel, delete, read only) and, for each one, the screen of the product that
+  already has that gesture: opened in the app or in its code, with its way of doing it (where one writes, when
+  it is saved, which buttons). The mockup does the same. A dialog, a save button, a Cancel or an "unsaved"
+  state is drawn only when the reference screen of the same gesture has one. A gap is said to the owner before
+  the drawing, with its reason. An old mockup is no reason to keep a gesture the app no longer has.
+- **The UX brief says what the person wants to obtain**, never a list of operations or states ("create, edit,
+  delete, unsaved"): that list orders a machine nobody needs. Each exception the UX agent proposes ("here it
+  needs a button because...") is checked in the code before it is drawn.
+
+  Incident: a settings text field was drawn as a dialog with Save, Cancel and Delete, although the code of the
+  neighbouring settings (saved by themselves) had been read and the UX agent had recommended the same. Every
+  other gate was green; the gestures were wrong.
 
 ### 1. The screens touched
 
@@ -125,36 +136,12 @@ existing screen: it provides the frame, the typography and the components.
 - An agent may build (`frontend-dev`): its brief gives the paths of the snapshots, this procedure,
   and forbids in so many words starting a server or starting from another mockup.
 
-### 4. The five gates, before showing anything
+### 4. The six gates, before showing anything
 
-1. **Contrast:** first `check.cjs` on each snapshot (`<base>/<name>.html`, output
-   `<base>/baseline-<name>`), to know the defects the app already has; then
-   `node ${CLAUDE_PLUGIN_ROOT}/skills/pos-mockup/check.cjs <repo> <mockup.html> <evidence>/<version> <base>/baseline-*/contrast-report.json`,
-   which renders a capture per step and the axe-core contrast audit (WCAG AA), and checks on each
-   step that Next can be clicked (nothing covers the bar) and that the CTAs declared in `next` exist
-   on the screen. Zero NEW defect, or each new defect justified in writing (a disabled text the design
-   system wants).
-2. **Fidelity:** `node ${CLAUDE_PLUGIN_ROOT}/skills/pos-mockup/compare.cjs <repo> <evidence>/<version>/compare <name> <real.png> <mockup.png> ...`
-   for each existing or changed screen: the app on the left, the mockup on the right.
-3. **Components copied, element by element:** every element that exists in the app (a check, a
-   card, a menu item, a pill, a list row) is COPIED from the snapshot's DOM, never rebuilt, and nothing
-   is added to it (a link, a line of explanation, a pill). For each one, a cropped comparison: the
-   app's element and the mockup's side by side. (A mockup's check had an "Open" link, a "Why" line and
-   a grade pill that no check of the app has; the comparison of whole screens did not show it.)
-4. **Information inventory,** for every retouch: screen by screen, the list of what the previous
-   version showed (columns, figures, units, states) and where each piece of information lives in the
-   new one. Information that disappears without the owner's decision comes back. (Moving to a list
-   and a detail, a summary table and a unit of effort disappeared without being placed anywhere.)
-   Every figure shown carries a readable unit (no thousands with one decimal that reads as a thousands
-   separator).
-5. **Review by `prd-ux`,** in the background, with three distinct questions: (a) fidelity, image by
-   image of the screen and element comparisons: frame, text sizes, colours, spacing and components
-   identical except what the function changes, each gap named; (b) the information inventory
-   (gate 4); (c) the owner's decisions, step by step. An agent that finds no gap on fidelity looked
-   too fast: the session looks at the comparisons itself.
-
-Then the session: it opens each step capture (rule 10), rereads the inventory against the captures,
-and fixes what remains.
+Read [references/gates.md](references/gates.md) in full, then pass them in order: gestures, contrast, fidelity,
+components copied element by element, information inventory, review by `prd-ux`. Then the session opens each
+step capture (rule 10), rereads the two lists (gestures, information) against the captures, and fixes what
+remains.
 
 ### 5. Show
 
@@ -166,7 +153,7 @@ anonymised (fictitious names and amounts) and the owner rereads it before anythi
 
 Each remark first gets the session's argued verdict (agree, nuance or disagree, with the reason and
 what it breaks elsewhere), which the owner reads before any retouch (rule 15). The retouch goes
-through gates 4.1 to 4.5 again.
+through the six gates again.
 
 ## When something is missing
 

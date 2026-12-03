@@ -1,8 +1,8 @@
 {
-  "_what": "What the reading gate requires from the OS rules, whatever the product config says. `skills`: rule files an OS skill must read to the end before it acts, on top of `memory.always` and of `reading_gate.skills.<skill>.require`. `commands`: a shell command that matches needs these rule files read first. File names are in this folder.",
+  "_what": "What the reading gate requires from the OS rules, whatever the product config says. `skills`: rule files an OS skill must read to the end before it acts, on top of `memory.always` and of `reading_gate.skills.<skill>.require`. `commands`: a shell command that matches needs these rule files read first. File names are in this folder; `build:` names a file of the rules folder of pos-build, asked only when that plugin is installed.",
   "skills": {
     "pos-build": ["engineering.md", "release.md"],
-    "pos-dev": ["engineering.md", "release.md", "delegation.md"],
+    "pos-dev": ["engineering.md", "release.md", "delegation.md", "build:saas-rules.md"],
     "pos-bug-kill": ["engineering.md", "release.md", "delegation.md"],
     "pos-support": ["release.md"],
     "pos-user-activity-report": ["usage.md"],
@@ -11,6 +11,9 @@
     "pos-prd": ["product-design.md", "delegation.md"],
     "pos-mockup": ["product-design.md"],
     "pos-meeting-notes": ["usage.md"],
+    "pos-audit": ["engineering.md", "delegation.md"],
+    "pos-check-rls": ["client-data.md"],
+    "pos-post-impl-checklist": ["release.md"],
     "pos-gtm": ["people-and-costs.md", "product-design.md", "writing.md"],
     "pos-campaign": ["people-and-costs.md", "writing.md", "delegation.md"],
     "pos-social-visual": ["writing.md"]

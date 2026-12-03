@@ -4,7 +4,7 @@
 // took about 25 s each, sent from a session through the database connector during the hour the
 // production database degraded. The written rule existed and every session loaded it; it did not
 // stop them: a query that looks cheap in the plan is not cheap, and nothing enforced it. This hook
-// is the enforcement (rule S15 of the Build pivot).
+// is the enforcement (rule S15, rules/saas-rules.md of this plugin).
 //
 // WHAT IT DOES. Fires on any connector tool whose name ends in `execute_sql` (the matcher in
 // hooks.json, checked again here), in every session, whatever skill is or is not invoked. A query

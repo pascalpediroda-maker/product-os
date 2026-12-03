@@ -248,6 +248,30 @@ function rulesDir() {
   return root ? join(toNative(root), 'rules') : null;
 }
 
+// The rules folder of the build plugin, beside this one: the marketplace folder (../build) or
+// the plugin cache (../../pos-build/<version>, the newest). Null when it is not installed.
+function buildRulesDir() {
+  const root = process.env.CLAUDE_PLUGIN_ROOT;
+  if (!root) return null;
+  const here = toNative(root);
+  const candidates = [join(here, '..', 'build', 'rules')];
+  const cache = join(here, '..', '..', 'pos-build');
+  try {
+    candidates.push(...readdirSync(cache)
+      .map((v) => ({ dir: join(cache, v, 'rules'), at: statSync(join(cache, v)).mtimeMs }))
+      .sort((a, b) => b.at - a.at).map((c) => c.dir));
+  } catch { /* not a cache layout */ }
+  for (const dir of candidates) {
+    try { if (statSync(join(dir, 'saas-rules.md')).isFile()) return resolve(dir); } catch { /* not there */ }
+  }
+  return null;
+}
+
+// A rule name of required.json as a path: bare in this plugin, `build:` in the build plugin's.
+const rulePath = (name, absDirs) => (name.startsWith('build:')
+  ? absDirs.build && join(absDirs.build, name.slice(6))
+  : absDirs.rules && join(absDirs.rules, name)) || '';
+
 function osRequired() {
   const dir = rulesDir();
   if (!dir) return { skills: {}, commands: [] };
@@ -263,9 +287,10 @@ function layout(config, root) {
     memory: dirSetting(config.memory?.dir, DEFAULT_MEMORY_DIR),
     pivot: dirSetting(config.pivots?.dir, DEFAULT_PIVOTS_DIR),
   };
-  const absDirs = { memory: resolve(root, dirs.memory), pivot: resolve(root, dirs.pivot), rules: rulesDir() };
+  const absDirs = { memory: resolve(root, dirs.memory), pivot: resolve(root, dirs.pivot), rules: rulesDir(), build: buildRulesDir() };
   const rootDirs = scopeDirs(root, dirs);
   if (absDirs.rules) rootDirs.push({ scope: 'rules', forms: pathForms(absDirs.rules) });
+  if (absDirs.build) rootDirs.push({ scope: 'build', forms: pathForms(absDirs.build) });
   return { root, dirs, absDirs, rootDirs, dirsLabel: `${absDirs.memory} or ${absDirs.pivot}` };
 }
 
@@ -450,7 +475,7 @@ function arm({ input, config, root, sid, where }) {
   }
 
   for (const name of asList(os.skills[skill.slice(skill.lastIndexOf(':') + 1)])) {
-    const abs = absDirs.rules ? join(absDirs.rules, name) : '';
+    const abs = rulePath(name, absDirs);
     let isFile = false;
     try { isFile = statSync(abs).isFile(); } catch { /* missing */ }
     const key = isFile ? classify(pathForms(abs), rootDirs) : null;
@@ -562,7 +587,7 @@ function enforceCommand({ input, config, root, sid, where }) {
     let hit = false;
     try { hit = new RegExp(c.match, 'i').test(bare); } catch { /* a broken pattern never blocks */ }
     if (!hit) continue;
-    const missing = asList(c.rules).map((name) => join(absDirs.rules, name)).filter((abs) => {
+    const missing = asList(c.rules).map((name) => rulePath(name, absDirs)).filter((abs) => {
       try { if (!statSync(abs).isFile()) return false; } catch { return false; }
       return !reads.has(classify(pathForms(abs), rootDirs));
     });
