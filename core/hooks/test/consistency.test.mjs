@@ -52,8 +52,9 @@ describe('the marketplace as a whole', () => {
       }
       if (/[\\/]SKILL\.md$/.test(f)) {
         for (const [, target] of text.matchAll(/`(references\/[A-Za-z0-9_-]+\.md)`/g)) {
-          const near = text.slice(Math.max(0, text.indexOf(target) - 80), text.indexOf(target));
-          if (/pos-[a-z-]+`?[^`]*$/.test(near)) continue; // another skill's annex
+          // another skill's annex may be named after that skill: it exists in one of them
+          const anywhere = skills.some((k) => existsSync(join(dirname(k), target)));
+          if (anywhere && !existsSync(join(dirname(f), target))) continue;
           assert.ok(existsSync(join(dirname(f), target)), `${short(f)} -> ${target}`);
         }
       }
