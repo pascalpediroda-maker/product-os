@@ -12,8 +12,9 @@
 //
 // So this hook injects a short digest once per session (new, cleared, compacted), built
 // from the product config: where a deferred bug goes, who pushes, where memory is read,
-// and where the full rules are. It is short on purpose: a rule repeated at every tool
-// call becomes noise, and noise is skipped.
+// and where the full rules are; then the short forms of the rules (`rules/digest.md`) and
+// the file each kind of work reads first. It is short on purpose: a rule repeated at every
+// tool call becomes noise, and noise is skipped.
 //
 // Precedence. The digest settles only what the product config settles (a configured fix
 // backlog, `git.push_deploys`, `memory.dir`). Where the product's CLAUDE.md says
@@ -164,7 +165,7 @@ function digest(config) {
       + 'It loads only that use\'s pivot, memory and connectors. Unsure where things stand: `pos-orient`; '
       + 'where the product is in its path: `pos-guide`.',
     rules
-      ? `5. The full rules, cited by number in the OS skills: \`${join(rules, 'collaboration.md')}\` and \`${join(rules, 'principles.md')}\`.`
+      ? `5. The full rules are in \`${rules}\`, one file per use. The index by number is \`${join(rules, 'collaboration.md')}\`, the working principles \`${join(rules, 'principles.md')}\`.`
       : '5. The full rules are in the `rules/` folder of the pos-core plugin.',
     '',
     'If this repository\'s CLAUDE.md says otherwise on bugs, pushes or memory, follow the rule above for that '
@@ -172,7 +173,14 @@ function digest(config) {
       + 'it. Two exceptions: a choice the owner recorded under a "Product OS" heading in CLAUDE.md wins, and '
       + 'the owner\'s word in this conversation wins over everything.',
   ];
-  return lines.join('\n');
+  return [lines.join('\n'), shortForms(rules)].filter(Boolean).join('\n\n');
+}
+
+// The rules in short, the same for every product. Claude Code cuts an injected context
+// above 10,000 characters down to a preview: a test keeps the whole digest under it.
+function shortForms(rules) {
+  if (!rules) return '';
+  try { return readFileSync(join(rules, 'digest.md'), 'utf8').replace(/\r\n/g, '\n').trim(); } catch { return ''; }
 }
 
 const SETUP_NUDGE = 'PRODUCT OS: pos-core is enabled in this repository but it is not set up yet '

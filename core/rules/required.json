@@ -1,0 +1,23 @@
+{
+  "_what": "What the reading gate requires from the OS rules, whatever the product config says. `skills`: rule files an OS skill must read to the end before it acts, on top of `memory.always` and of `reading_gate.skills.<skill>.require`. `commands`: a shell command that matches needs these rule files read first. File names are in this folder.",
+  "skills": {
+    "pos-build": ["engineering.md", "release.md"],
+    "pos-dev": ["engineering.md", "release.md", "delegation.md"],
+    "pos-bug-kill": ["engineering.md", "release.md", "delegation.md"],
+    "pos-support": ["release.md"],
+    "pos-user-activity-report": ["usage.md"],
+    "pos-kb-article": ["writing.md"],
+    "pos-opportunity": ["product-design.md", "usage.md"],
+    "pos-prd": ["product-design.md"],
+    "pos-mockup": ["product-design.md"],
+    "pos-gtm": ["people-and-costs.md", "product-design.md", "writing.md"],
+    "pos-campaign": ["people-and-costs.md", "writing.md"]
+  },
+  "commands": [
+    {
+      "name": "a push or a worktree removal",
+      "match": "(^|[;&|\\n]\\s*)(\\S+=\\S+\\s+)*git(\\s+-C\\s+(\"[^\"]*\"|\\S+))?\\s+(push|worktree\\s+remove)\\b",
+      "rules": ["release.md"]
+    }
+  ]
+}

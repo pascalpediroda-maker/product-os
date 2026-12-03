@@ -6,29 +6,29 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/session-rules.mjs\"",
-            "timeout": 10
+            "timeout": 60
           }
         ]
       }
     ],
     "PreToolUse": [
       {
-        "matcher": "Skill",
+        "matcher": "Skill|Bash|PowerShell|Edit|Write|NotebookEdit|Agent|Task|Read|Grep|Glob|mcp__.*execute_sql",
         "hooks": [
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/reading-gate.mjs\"",
-            "timeout": 10
+            "timeout": 60
           }
         ]
       },
       {
-        "matcher": "Bash|PowerShell|Edit|Write|NotebookEdit",
+        "matcher": "Bash|PowerShell|Agent|Task",
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/reading-gate.mjs\"",
-            "timeout": 10
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-commands.mjs\"",
+            "timeout": 60
           }
         ]
       },
@@ -38,12 +38,12 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-destructive-git.mjs\"",
-            "timeout": 10
+            "timeout": 60
           },
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-destructive-delete.mjs\"",
-            "timeout": 10
+            "timeout": 60
           }
         ]
       }
@@ -55,7 +55,18 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/reading-gate.mjs\"",
-            "timeout": 10
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/reading-gate.mjs\"",
+            "timeout": 60
           }
         ]
       }

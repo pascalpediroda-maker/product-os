@@ -3,7 +3,9 @@
 
 import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { contextOf, makeProduct, removeTempDirs, runHook, writeFiles } from './helpers.mjs';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { HOOKS_DIR, contextOf, makeProduct, removeTempDirs, runHook, writeFiles } from './helpers.mjs';
 
 after(removeTempDirs);
 
@@ -183,5 +185,35 @@ describe('session rules: the product root', () => {
     const p = makeProduct({ config: baseConfig() });
     writeFiles(p.root, { 'CLAUDE.md': '# Rules\nA bug not fixed is written in NOTES-BUGS.txt.\n' });
     assert.match(contextOf(start(p)), /`pos-fix-backlog` skill/);
+  });
+});
+
+describe('session rules: the short forms', () => {
+  const PLUGIN = join(HOOKS_DIR, '..');
+  const rulesOf = (name) => readFileSync(join(PLUGIN, 'rules', name), 'utf8');
+  const whole = (config) => {
+    const p = makeProduct({ config });
+    return contextOf(runHook(SCRIPT, { session_id: 's1', cwd: p.root, source: 'startup', hook_event_name: 'SessionStart' }, { ...p.env, CLAUDE_PLUGIN_ROOT: PLUGIN }));
+  };
+
+  test('they follow the product lines, and the whole stays under the 10,000 characters Claude Code keeps', () => {
+    for (const config of [
+      baseConfig({ product: { name: 'A product with a rather long name' }, deploy: { provider: 'easypanel' } }),
+      baseConfig({ databases: { fix_backlog: '' } }),
+      baseConfig({ modules: { support: false } }),
+    ]) {
+      const ctx = whole(config);
+      assert.match(ctx, /The rules in short/);
+      assert.match(ctx, /Never without the owner's go/);
+      assert.ok(ctx.length < 9500, `${ctx.length} characters: shorten rules/digest.md`);
+    }
+  });
+
+  test('every rule file it names exists, and every rule number has a home in the index', () => {
+    for (const [, name] of rulesOf('digest.md').matchAll(/`([a-z-]+\.md)`/g)) assert.ok(existsSync(join(PLUGIN, 'rules', name)), name);
+    const index = [...rulesOf('collaboration.md').matchAll(/^\| (\d+) \| .* \| `([a-z-]+\.md)` \|$/gm)];
+    assert.equal(index.length, 49);
+    for (const [, n, file] of index) assert.ok(rulesOf(file).includes(`**${n}. `), `rule ${n} in ${file}`);
+    for (const [, list] of rulesOf('digest.md').matchAll(/\((\d+(?:, \d+)*)\)/g)) for (const n of list.split(', ')) assert.ok(index.some((r) => r[1] === n), `rule ${n}`);
   });
 });

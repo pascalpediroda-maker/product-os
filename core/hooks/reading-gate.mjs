@@ -26,6 +26,10 @@
 // - A bare name resolves under `memory.dir`; a `pivot:` name resolves under
 //   `pivots.dir`, where the per-function pivot files and the product config live.
 //   A read under either directory counts.
+// - The OS skills also require OS rule files, whatever the config says: `rules/required.json`
+//   of this plugin. The rules used to live in one long file nothing loaded.
+// - Opening a file is not reading it: the lines each Read returned are recorded, and a
+//   file counts once they cover it whole. Sessions satisfied the gate with a first page.
 // - `min_reads` is a floor on distinct files read, required ones included, for a
 //   skill whose zone is wider than the files it names.
 // - A read counts in the product root AND in any other worktree of the same git
@@ -41,14 +45,24 @@
 // - Reads are appended to a per-session log, never read-modify-written: parallel Read
 //   calls fire their hooks concurrently, and a lost update would deny a file that was
 //   in fact read.
+// - A read counts for the whole session, before or after the skill is invoked. A router
+//   hands over to its skill, and both require some of the same files; asking for a second
+//   read of a file already in context fails, because the Read tool answers "unchanged".
+// - A skill arms the gate when it is called by the Skill tool AND when it is typed
+//   (`/pos-support ...` never goes through the Skill tool: typed skills armed nothing).
+// - While the gate is closed, a handoff (`.claude/plans/`) is refused too: sessions read
+//   the handoff instead of the skill. `reading_gate.skills.<skill>.hold_plans: false` lifts it.
 // - A required file that does not exist is dropped from the gate and named. It can
 //   never be read, and Write is denied, so keeping it would lock the session until the
 //   gate goes stale with no way to fix it from inside.
 //
-// One script, three registrations (hooks.json):
-//   PreToolUse  Skill                                    -> arm the gate
-//   PostToolUse Read                                     -> record a read
-//   PreToolUse  Bash|PowerShell|Edit|Write|NotebookEdit  -> deny while unsatisfied
+// One script, four registrations (hooks.json):
+//   PreToolUse       Skill             -> arm the gate
+//   UserPromptSubmit a typed /skill    -> arm the gate
+//   PostToolUse      Read              -> record a read
+//   PreToolUse       shell, edits, agents, database queries, Read|Grep|Glob of a handoff
+//                                      -> deny while unsatisfied
+//   PreToolUse       shell             -> deny a command whose rules are not read
 //
 // Without a readable product config (schema_version 1) the hook does nothing: the OS
 // is not set up in this repository, and guessing a memory layout would gate on files
@@ -61,7 +75,6 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
-import { randomUUID } from 'node:crypto';
 
 const HOOK = 'reading-gate';
 const WIN = process.platform === 'win32';
@@ -71,7 +84,10 @@ const DEFAULT_STALE_HOURS = 6;
 const DEFAULT_MEMORY_DIR = '.claude/memory';
 const DEFAULT_PIVOTS_DIR = '.claude/product';
 const PIVOT_PREFIX = /^pivot:/i;
-const GUARDED_TOOLS = new Set(['Bash', 'PowerShell', 'Edit', 'Write', 'NotebookEdit']);
+const GUARDED_TOOLS = new Set(['Bash', 'PowerShell', 'Edit', 'Write', 'NotebookEdit', 'Agent', 'Task']);
+const READING_TOOLS = new Set(['Read', 'Grep', 'Glob']);
+const isSql = (tool) => /^mcp__.*execute_sql$/.test(tool);
+const isShell = (tool) => tool === 'Bash' || tool === 'PowerShell';
 
 // ---------------------------------------------------------------------------
 // Shared prelude. Every core hook carries its own copy on purpose: the hooks are
@@ -221,6 +237,35 @@ function countFiles(dirs, limit = 5000) {
 const asList = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
 
 // ---------------------------------------------------------------------------
+// The rules of the OS, in this plugin
+
+function rulesDir() {
+  const root = process.env.CLAUDE_PLUGIN_ROOT;
+  return root ? join(toNative(root), 'rules') : null;
+}
+
+function osRequired() {
+  const dir = rulesDir();
+  if (!dir) return { skills: {}, commands: [] };
+  try {
+    const r = JSON.parse(readFileSync(join(dir, 'required.json'), 'utf8'));
+    return { skills: r.skills ?? {}, commands: Array.isArray(r.commands) ? r.commands : [] };
+  } catch { return { skills: {}, commands: [] }; }
+}
+
+// The directories whose reads count: the product's two, and the rules folder of this plugin.
+function layout(config, root) {
+  const dirs = {
+    memory: dirSetting(config.memory?.dir, DEFAULT_MEMORY_DIR),
+    pivot: dirSetting(config.pivots?.dir, DEFAULT_PIVOTS_DIR),
+  };
+  const absDirs = { memory: resolve(root, dirs.memory), pivot: resolve(root, dirs.pivot), rules: rulesDir() };
+  const rootDirs = scopeDirs(root, dirs);
+  if (absDirs.rules) rootDirs.push({ scope: 'rules', forms: pathForms(absDirs.rules) });
+  return { root, dirs, absDirs, rootDirs, dirsLabel: `${absDirs.memory} or ${absDirs.pivot}` };
+}
+
+// ---------------------------------------------------------------------------
 // Per-session state
 
 const stateDir = () => join(dataDir(), 'reading-gate');
@@ -236,9 +281,7 @@ function staleHours(config) {
 function loadGate(sid, config, where) {
   let gate;
   try { gate = JSON.parse(readFileSync(gateFile(sid), 'utf8')); } catch { return null; }
-  if (!gate || typeof gate.armedAt !== 'number' || typeof gate.armId !== 'string'
-    || typeof gate.root !== 'string' || !gate.dirs || typeof gate.dirs !== 'object'
-    || !Array.isArray(gate.rootDirs) || !Array.isArray(gate.required)) return null;
+  if (!gate || typeof gate.armedAt !== 'number' || !Array.isArray(gate.required)) return null;
   if (Date.now() - gate.armedAt > staleHours(config) * HOUR_MS) {
     log(`${where} gate for /${gate.skill} is stale, ignored`);
     return null;
@@ -246,15 +289,37 @@ function loadGate(sid, config, where) {
   return gate;
 }
 
-function readsOf(sid, armId) {
-  const keys = new Set();
-  let raw = '';
-  try { raw = readFileSync(readsFile(sid), 'utf8'); } catch { return keys; }
-  for (const line of raw.split('\n')) {
-    const tab = line.indexOf('\t');
-    if (tab > 0 && line.slice(0, tab) === armId) keys.add(line.slice(tab + 1));
+// How many lines of a file the recorded ranges cover.
+function covered(ranges) {
+  let lines = 0;
+  let end = 0;
+  for (const [from, to] of [...ranges].sort((a, b) => a[0] - b[0])) {
+    if (to <= end) continue;
+    lines += to - Math.max(from - 1, end);
+    end = to;
   }
-  return keys;
+  return lines;
+}
+
+// The files read to the end in this session. One line per read: key, first line, number
+// of lines, total lines. A read whose size is unknown counts as whole.
+function readsOf(sid) {
+  const files = new Map();
+  let raw = '';
+  try { raw = readFileSync(readsFile(sid), 'utf8'); } catch { return new Set(); }
+  for (const line of raw.split('\n')) {
+    const [key, start, count, total] = line.split('\t');
+    if (!key || total === undefined) continue;
+    const entry = files.get(key) ?? { total: 0, ranges: [], whole: false };
+    const n = Number(count);
+    if (total === '-') entry.whole = true;
+    else {
+      entry.total = Number(total) || entry.total;
+      if (n > 0) entry.ranges.push([Number(start), Number(start) + n - 1]);
+    }
+    files.set(key, entry);
+  }
+  return new Set([...files].filter(([, f]) => f.whole || (f.total > 0 && covered(f.ranges) >= f.total - 1)).map(([key]) => key));
 }
 
 // Housekeeping: drop state older than a day so the directory cannot grow forever.
@@ -289,7 +354,7 @@ function repoInfo(dir) {
   } catch { return null; }
 }
 
-// repoInfo, asked of git once per directory per armed gate. The cache is appended, like
+// repoInfo, asked of git once per directory per session. The cache is appended, like
 // the reads, so parallel Read hooks cannot corrupt it.
 function repoInfoCached(dir, sid, where) {
   const key = comparable(dir);
@@ -309,8 +374,8 @@ function repoInfoCached(dir, sid, where) {
 }
 
 // The key of a read made in another worktree of the product's repository, else null.
-function worktreeKey(absForms, gate, sid, where) {
-  const segments = Object.values(gate.dirs)
+function worktreeKey(absForms, place, sid, where) {
+  const segments = Object.values(place.dirs)
     .filter((rel) => rel && rel !== '.' && !isAbsolute(rel) && !/^\.\.(?:\/|$)/.test(rel))
     .map((rel) => `/${comparable(rel)}/`);
   // The checkout a read belongs to is whatever precedes the memory or pivots segment.
@@ -321,12 +386,12 @@ function worktreeKey(absForms, gate, sid, where) {
     }
   }
   if (!candidates.size) return null;
-  const home = repoInfoCached(gate.root, sid, where);
+  const home = repoInfoCached(place.root, sid, where);
   if (!home) return null;
   for (const candidate of candidates) {
     const info = repoInfoCached(candidate, sid, where);
     if (!info || info.common !== home.common || info.prefix !== home.prefix) continue;
-    const key = classify(absForms, scopeDirs(candidate, gate.dirs, false));
+    const key = classify(absForms, scopeDirs(candidate, place.dirs, false));
     if (key) return key;
   }
   return null;
@@ -339,7 +404,10 @@ const bullet = (r) => `  - ${r.name}  (${r.abs})`;
 
 function arm({ input, config, root, sid, where }) {
   const ti = input.tool_input ?? {};
-  const invoked = String(ti.skill ?? ti.name ?? ti.skill_name ?? '').trim().toLowerCase();
+  const event = String(input.hook_event_name ?? '');
+  const typed = /^\s*\/([a-z0-9][a-z0-9:_-]*)/i.exec(String(input.prompt ?? ''));
+  const invoked = (event === 'UserPromptSubmit' ? typed?.[1] ?? '' : String(ti.skill ?? ti.name ?? ti.skill_name ?? '')).trim().toLowerCase();
+  const os = osRequired();
 
   const table = new Map();
   const skills = config.reading_gate?.skills;
@@ -348,6 +416,7 @@ function arm({ input, config, root, sid, where }) {
       table.set(k.trim().toLowerCase(), v && typeof v === 'object' ? v : {});
     }
   }
+  for (const k of Object.keys(os.skills)) if (!table.has(k)) table.set(k, {});
   // Exact name first, then the name behind a plugin prefix (`plugin:skill`).
   let skill = invoked;
   if (!table.has(skill) && skill.includes(':')) skill = skill.slice(skill.lastIndexOf(':') + 1);
@@ -357,13 +426,7 @@ function arm({ input, config, root, sid, where }) {
   }
   const rule = table.get(skill);
 
-  const dirs = {
-    memory: dirSetting(config.memory?.dir, DEFAULT_MEMORY_DIR),
-    pivot: dirSetting(config.pivots?.dir, DEFAULT_PIVOTS_DIR),
-  };
-  const absDirs = { memory: resolve(root, dirs.memory), pivot: resolve(root, dirs.pivot) };
-  const rootDirs = scopeDirs(root, dirs);
-  const dirsLabel = `${absDirs.memory} or ${absDirs.pivot}`;
+  const { absDirs, rootDirs, dirsLabel } = layout(config, root);
 
   const required = [];
   const dropped = [];
@@ -382,9 +445,17 @@ function arm({ input, config, root, sid, where }) {
     required.push({ name: entry.name, abs: entry.abs, key });
   }
 
+  for (const name of asList(os.skills[skill.slice(skill.lastIndexOf(':') + 1)])) {
+    const abs = absDirs.rules ? join(absDirs.rules, name) : '';
+    let isFile = false;
+    try { isFile = statSync(abs).isFile(); } catch { /* missing */ }
+    const key = isFile ? classify(pathForms(abs), rootDirs) : null;
+    if (key && !seen.has(key)) { seen.add(key); required.push({ name: `rules: ${name}`, abs, key }); }
+  }
+
   const explicit = rule.min_reads;
   let minReads = Math.max(1, Number.isInteger(explicit) && explicit > 0 ? explicit : required.length);
-  const available = countFiles([absDirs.memory, absDirs.pivot]);
+  const available = countFiles([absDirs.memory, absDirs.pivot, ...(absDirs.rules ? [absDirs.rules] : [])]);
   let capNote = '';
   if (minReads > available) {
     capNote = `min_reads ${minReads} is more than the ${available} files present under ${dirsLabel}; capped at ${available}.`;
@@ -396,10 +467,10 @@ function arm({ input, config, root, sid, where }) {
       ...dropped.map((d) => `  - ${d.name}  (${d.problem})`)]
     : [];
 
-  if (minReads === 0) {
+  if (minReads === 0 || (!required.length && !countFiles([absDirs.memory, absDirs.pivot]))) {
     log(`${where} /${skill} NOT armed: no file under ${dirsLabel}`);
     emit({
-      hookEventName: 'PreToolUse',
+      hookEventName: event,
       additionalContext: [
         `READING GATE for /${invoked}: not armed, because there is no file to read under ${dirsLabel}.`,
         'Fill the memory directory the product config declares before relying on this skill.',
@@ -411,29 +482,26 @@ function arm({ input, config, root, sid, where }) {
 
   const gate = {
     skill: invoked,
-    armId: randomUUID(),
     armedAt: Date.now(),
-    root,
-    dirs,
-    rootDirs,
     dirsLabel,
     required,
     minReads,
+    holdPlans: rule.hold_plans !== false,
   };
   mkdirSync(stateDir(), { recursive: true });
-  for (const f of [readsFile(sid), reposFile(sid)]) { try { unlinkSync(f); } catch { /* first arming */ } }
   writeFileSync(gateFile(sid), JSON.stringify(gate));
   log(`${where} ARMED /${invoked} required=${required.length} min_reads=${minReads} dropped=${dropped.length}`);
 
   const index = typeof config.memory?.index === 'string' && config.memory.index
     ? join(absDirs.memory, config.memory.index) : null;
+  const denied = `Shell, edits, agents and database queries${gate.holdPlans ? ', and any handoff of .claude/plans/,' : ''} are denied`;
   emit({
-    hookEventName: 'PreToolUse',
+    hookEventName: event,
     additionalContext: [
       `READING GATE ARMED for /${invoked}.`,
       required.length
-        ? 'Bash, PowerShell, Edit, Write and NotebookEdit are denied until you have read these files:'
-        : 'Bash, PowerShell, Edit, Write and NotebookEdit are denied until you have read memory files.',
+        ? `${denied} until you have read these files to the end (a file already read in this session counts):`
+        : `${denied} until you have read memory files.`,
       ...required.map(bullet),
       `In total, read at least ${minReads} distinct files under ${dirsLabel}${required.length ? ', these included' : ''}.`,
       ...(minReads > required.length && index ? [`The index ${index} says which files this scope needs.`] : []),
@@ -450,29 +518,83 @@ function arm({ input, config, root, sid, where }) {
 // 2. Record a read under the memory or pivots directory, in any worktree
 
 function record({ input, config, root, sid, where }) {
-  const gate = loadGate(sid, config, where);
-  if (!gate) { log(`${where} no armed gate, read not recorded`); return; }
+  const place = layout(config, root);
   const fp = input.tool_input?.file_path;
   if (typeof fp !== 'string' || !fp) return;
   const base = typeof input.cwd === 'string' && input.cwd ? toNative(input.cwd) : root;
   const absForms = pathForms(toNative(fp, base));
-  const key = classify(absForms, gate.rootDirs) ?? worktreeKey(absForms, gate, sid, where);
-  if (!key) { log(`${where} read outside ${gate.dirsLabel} and its worktrees, not counted`); return; }
+  const key = classify(absForms, place.rootDirs) ?? worktreeKey(absForms, place, sid, where);
+  if (!key) { log(`${where} read outside ${place.dirsLabel} and its worktrees, not counted`); return; }
+  const response = input.tool_response ?? {};
+  if (response.type === 'file_unchanged') { log(`${where} ${key} unchanged since its last read, nothing to add`); return; }
+  const file = response.file;
+  const total = Number(file?.totalLines);
+  const line = Number.isFinite(total) && total > 0
+    ? [key, Number(file.startLine) || 1, Number(file.numLines) || 0, total]
+    : [key, 1, 0, '-'];
   mkdirSync(stateDir(), { recursive: true });
-  appendFileSync(readsFile(sid), `${gate.armId}\t${key}\n`);
-  log(`${where} recorded ${key} for /${gate.skill}`);
+  appendFileSync(readsFile(sid), `${line.join('\t')}\n`);
+  log(`${where} recorded ${key}`);
 }
 
 // ---------------------------------------------------------------------------
 // 3. Deny while the gate is unsatisfied
 
-function enforce({ config, sid, where }) {
+const inPlans = (ti) => [ti.file_path, ti.path].some((p) => typeof p === 'string'
+  && /\/\.claude\/plans(\/|$)/i.test(`/${p.replace(/\\/g, '/')}`));
+
+// What a shell command writes into a file (heredoc, here-string) is not a command.
+const bareCommand = (command) => String(command ?? '')
+  .replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2(?=\n|$)/g, ' ')
+  .replace(/@(['"])\r?\n[\s\S]*?\n\1@/g, ' ');
+
+// A command that needs OS rules first, whatever the skill.
+function enforceCommand({ input, config, root, sid, where }) {
+  const { rootDirs, absDirs } = layout(config, root);
+  if (!absDirs.rules) return;
+  const bare = bareCommand(input.tool_input?.command);
+  const reads = readsOf(sid);
+  for (const c of osRequired().commands) {
+    let hit = false;
+    try { hit = new RegExp(c.match, 'i').test(bare); } catch { /* a broken pattern never blocks */ }
+    if (!hit) continue;
+    const missing = asList(c.rules).map((name) => join(absDirs.rules, name)).filter((abs) => {
+      try { if (!statSync(abs).isFile()) return false; } catch { return false; }
+      return !reads.has(classify(pathForms(abs), rootDirs));
+    });
+    if (!missing.length) continue;
+    log(`${where} DENIED command rules=${missing.length}`);
+    emit({
+      hookEventName: 'PreToolUse',
+      permissionDecision: 'deny',
+      permissionDecisionReason: [
+        `RULES GATE: ${c.name} needs its work rules first. Read to the end, then retry:`,
+        ...missing.map((abs) => `  - ${abs}`),
+      ].join('\n'),
+    });
+    return;
+  }
+}
+
+function enforce(ctx) {
+  const { input, config, sid, where } = ctx;
+  const tool = String(input.tool_name ?? '');
+  const reading = READING_TOOLS.has(tool);
   const gate = loadGate(sid, config, where);
-  if (!gate) { log(`${where} allowed: no armed gate`); return; }
-  const reads = readsOf(sid, gate.armId);
+  if (!gate) {
+    if (isShell(tool)) enforceCommand(ctx);
+    else if (!reading) log(`${where} allowed: no armed gate`);
+    return;
+  }
+  if (reading && !(gate.holdPlans && inPlans(input.tool_input ?? {}))) return;
+  const reads = readsOf(sid);
   const missing = gate.required.filter((r) => !reads.has(r.key));
   const remaining = Math.max(gate.minReads - reads.size, missing.length);
-  if (remaining <= 0) { log(`${where} allowed: gate for /${gate.skill} satisfied`); return; }
+  if (remaining <= 0) {
+    log(`${where} allowed: gate for /${gate.skill} satisfied`);
+    if (isShell(tool)) enforceCommand(ctx);
+    return;
+  }
 
   log(`${where} DENIED: /${gate.skill} unread_required=${missing.length} reads=${reads.size}/${gate.minReads}`);
   emit({
@@ -484,8 +606,9 @@ function enforce({ config, sid, where }) {
         ? ['Required files not read yet (from this checkout or any worktree of the same repository):', ...missing.map(bullet)]
         : [`Every required file is read; read ${remaining} more under ${gate.dirsLabel} that this scope needs.`]),
       `Distinct files read: ${reads.size} of at least ${gate.minReads}. Reads remaining: ${remaining}.`,
-      'Execute the skill before acting on it: do the reading, then retry.',
-      'Read, Grep and Glob are not blocked. The gate clears itself as soon as the reading is done.',
+      ...(reading ? ['A handoff is read after the skill\'s own readings, never before.'] : []),
+      'Execute the skill before acting on it: do the reading, to the end of each file, then retry.',
+      'Read, Grep and Glob stay open outside .claude/plans/. The gate clears itself as soon as the reading is done.',
     ].join('\n'),
   });
 }
@@ -507,7 +630,8 @@ async function main() {
   const ctx = { input, config, root, sid, where };
   if (event === 'PreToolUse' && tool === 'Skill') arm(ctx);
   else if (event === 'PostToolUse' && tool === 'Read') record(ctx);
-  else if (event === 'PreToolUse' && GUARDED_TOOLS.has(tool)) enforce(ctx);
+  else if (event === 'UserPromptSubmit') arm(ctx);
+  else if (event === 'PreToolUse' && (GUARDED_TOOLS.has(tool) || READING_TOOLS.has(tool) || isSql(tool))) enforce(ctx);
   else log(`${where} ignored: not a gate event`);
 }
 

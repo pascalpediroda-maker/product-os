@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
-  contextOf, decisionOf, git, gitAvailable, hookEnv, makeProduct, reasonOf, removeTempDirs,
+  HOOKS_DIR, contextOf, decisionOf, git, gitAvailable, hookEnv, makeProduct, reasonOf, removeTempDirs,
   runHook, runHookAsync, tempDir, writeConfig, writeFiles,
 } from './helpers.mjs';
 
@@ -43,10 +43,11 @@ function config({ always = ['architecture.md'], skills, staleHours = 6, pivotsDi
 // One Claude Code session against a product: arm, read, try a tool.
 function session(p, sessionId = 'session-1', env = p.env) {
   const base = { session_id: sessionId, cwd: p.root };
-  const readInput = (file_path) => ({ ...base, hook_event_name: 'PostToolUse', tool_name: 'Read', tool_input: { file_path }, tool_response: {} });
+  const readInput = (file_path, tool_response = {}) => ({ ...base, hook_event_name: 'PostToolUse', tool_name: 'Read', tool_input: { file_path }, tool_response });
   return {
     skill: (skill) => runHook(SCRIPT, { ...base, hook_event_name: 'PreToolUse', tool_name: 'Skill', tool_input: { skill } }, env),
-    read: (file_path) => runHook(SCRIPT, readInput(file_path), env),
+    type: (prompt) => runHook(SCRIPT, { ...base, hook_event_name: 'UserPromptSubmit', prompt }, env),
+    read: (file_path, response) => runHook(SCRIPT, readInput(file_path, response), env),
     readAsync: (file_path) => runHookAsync(SCRIPT, readInput(file_path), env),
     tool: (tool_name, tool_input = { command: 'git status' }) => runHook(SCRIPT, { ...base, hook_event_name: 'PreToolUse', tool_name, tool_input }, env),
   };
@@ -428,24 +429,21 @@ describe('reading gate: skill names, sessions, staleness', () => {
     assert.match(readFileSync(join(p.data, 'reading-gate.log'), 'utf8'), /stale, ignored/);
   });
 
-  test('invoking the skill again re-arms it with a fresh count', () => {
-    const p = makeProduct({ config: config(), memory: MEMORY });
+  test('a file already read in the session counts: a router hands over to its skill', () => {
+    const p = makeProduct({ config: config({ skills: { support: { require: [] }, build: { require: ['archi-billing.md'] } } }), memory: MEMORY });
     const s = session(p);
-    s.skill('build');
+    s.skill('support');
     s.read(p.mem('architecture.md'));
+    assert.equal(s.tool('Bash').json, null);
+    s.skill('build');
+    const r = s.tool('Bash');
+    assert.equal(decisionOf(r), 'deny');
+    assert.match(reasonOf(r), /archi-billing\.md/);
+    assert.ok(!reasonOf(r).includes(p.mem('architecture.md')), 'not asked twice');
     s.read(p.mem('archi-billing.md'));
     assert.equal(s.tool('Bash').json, null);
     s.skill('build');
-    assert.equal(decisionOf(s.tool('Bash')), 'deny');
-  });
-
-  test('reads before the skill is invoked are not counted', () => {
-    const p = makeProduct({ config: config(), memory: MEMORY });
-    const s = session(p);
-    s.read(p.mem('architecture.md'));
-    s.read(p.mem('archi-billing.md'));
-    s.skill('build');
-    assert.equal(decisionOf(s.tool('Bash')), 'deny');
+    assert.equal(s.tool('Bash').json, null, 'invoked again, nothing new to read');
   });
 
   test('every firing is logged', () => {
@@ -581,5 +579,101 @@ describe('reading gate: path forms', () => {
     s.read(p.mem('ARCHITECTURE.md'));
     s.read(p.mem('archi-billing.md'));
     assert.equal(decisionOf(s.tool('Bash')), 'deny');
+  });
+});
+
+describe('reading gate: what a session used to slip through', () => {
+  const part = (startLine, numLines, totalLines) => ({ file: { startLine, numLines, totalLines } });
+
+  test('a typed skill arms the gate, with or without its plugin prefix; a mention does not', () => {
+    const p = makeProduct({ config: config(), memory: MEMORY });
+    const typed = session(p, 'typed');
+    assert.match(contextOf(typed.type('/build fix the button')), /READING GATE ARMED for \/build/);
+    assert.equal(decisionOf(typed.tool('Bash')), 'deny');
+    const prefixed = session(p, 'prefixed');
+    prefixed.type('/pos-delivery:build fix it');
+    assert.equal(decisionOf(prefixed.tool('Bash')), 'deny');
+    const mention = session(p, 'mention');
+    assert.equal(mention.type('what does /build do?').json, null);
+    assert.equal(mention.tool('Bash').json, null);
+  });
+
+  test('agents and database queries wait for the readings too', () => {
+    const p = makeProduct({ config: config(), memory: MEMORY });
+    const s = session(p);
+    s.skill('build');
+    assert.equal(decisionOf(s.tool('Agent', { prompt: 'x' })), 'deny');
+    assert.equal(decisionOf(s.tool('mcp__supabase__execute_sql', { query: 'select 1' })), 'deny');
+    s.read(p.mem('architecture.md'));
+    s.read(p.mem('archi-billing.md'));
+    assert.equal(s.tool('Agent', { prompt: 'x' }).json, null);
+    assert.equal(s.tool('mcp__supabase__execute_sql', { query: 'select 1' }).json, null);
+  });
+
+  test('a handoff is read after the skill\'s readings, unless the skill lifts it', () => {
+    const p = makeProduct({ config: config({ skills: { build: {}, campaign: { hold_plans: false } } }), memory: MEMORY });
+    const plan = join(p.root, '.claude', 'plans', '2026-01-01-handoff-x.md');
+    const s = session(p);
+    s.skill('build');
+    const r = s.tool('Read', { file_path: plan });
+    assert.equal(decisionOf(r), 'deny');
+    assert.match(reasonOf(r), /handoff/);
+    assert.equal(decisionOf(s.tool('Grep', { pattern: 'x', path: join(p.root, '.claude', 'plans') })), 'deny');
+    assert.equal(s.tool('Read', { file_path: join(p.root, 'src', 'a.ts') }).json, null);
+    s.read(p.mem('architecture.md'));
+    assert.equal(s.tool('Read', { file_path: plan }).json, null);
+    const c = session(p, 'campaign');
+    c.skill('campaign');
+    assert.equal(c.tool('Read', { file_path: plan }).json, null);
+  });
+
+  test('a half-read file does not count; the pages that cover it do', () => {
+    const p = makeProduct({ config: config({ always: [], skills: { build: { require: ['archi-billing.md'] } } }), memory: MEMORY });
+    const s = session(p);
+    s.skill('build');
+    s.read(p.mem('archi-billing.md'), part(1, 50, 120));
+    assert.equal(decisionOf(s.tool('Bash')), 'deny');
+    s.read(p.mem('archi-billing.md'), { type: 'file_unchanged' });
+    assert.equal(decisionOf(s.tool('Bash')), 'deny', 'an unchanged stub adds nothing');
+    s.read(p.mem('archi-billing.md'), part(51, 70, 120));
+    assert.equal(s.tool('Bash').json, null);
+  });
+});
+
+describe('reading gate: the rules of the OS', () => {
+  const PLUGIN = join(HOOKS_DIR, '..');
+  const rule = (name) => join(PLUGIN, 'rules', name);
+  const withPlugin = (p) => ({ ...p.env, CLAUDE_PLUGIN_ROOT: PLUGIN });
+
+  test('every file named in required.json exists, and every command pattern compiles', () => {
+    const required = JSON.parse(readFileSync(rule('required.json'), 'utf8'));
+    for (const name of [...Object.values(required.skills).flat(), ...required.commands.flatMap((c) => c.rules)]) {
+      assert.ok(existsSync(rule(name)), name);
+    }
+    for (const c of required.commands) assert.doesNotThrow(() => new RegExp(c.match, 'i'));
+  });
+
+  test('an OS skill needs its rules even when the config does not gate it', () => {
+    const p = makeProduct({ config: config({ skills: {} }), memory: MEMORY });
+    const s = session(p, 'os', withPlugin(p));
+    const ctx = contextOf(s.skill('pos-user-activity-report'));
+    assert.ok(ctx.includes('rules: usage.md'));
+    s.read(p.mem('architecture.md'));
+    assert.equal(decisionOf(s.tool('Bash')), 'deny');
+    s.read(rule('usage.md'));
+    assert.equal(s.tool('Bash').json, null);
+  });
+
+  test('a push needs the release rules, whatever the skill; a message that quotes it does not', () => {
+    const p = makeProduct({ config: config({ skills: {} }), memory: MEMORY });
+    const s = session(p, 'push', withPlugin(p));
+    const r = s.tool('Bash', { command: 'cd x && git push origin main' });
+    assert.equal(decisionOf(r), 'deny');
+    assert.match(reasonOf(r), /release\.md/);
+    assert.equal(decisionOf(s.tool('PowerShell', { command: 'git -C "C:/a b" worktree remove x' })), 'deny');
+    assert.equal(s.tool('Bash', { command: 'git log --grep "git push"' }).json, null);
+    assert.equal(s.tool('Bash', { command: 'git stash push' }).json, null);
+    s.read(rule('release.md'));
+    assert.equal(s.tool('Bash', { command: 'git push' }).json, null);
   });
 });
