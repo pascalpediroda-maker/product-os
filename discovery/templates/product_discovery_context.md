@@ -1,12 +1,12 @@
 # Discovery context
 
-Skeleton version 2, maintained by `pos-discovery`.
+Skeleton version 3, maintained by `pos-discovery`.
 
 Copy this file to `<pivots.dir>/product_discovery_context.md` (by default
 `.claude/product/product_discovery_context.md`) and fill it before running a skill of the Discovery
 module. It is the Discovery pivot: who the product's personas are, where what users say and do is
-recorded, which analytics events measure an opportunity, and where the local transcription tool is
-installed. The `pos-opportunity` skill reads it first and passes what each agent needs.
+recorded, which analytics events measure an opportunity, where the local transcription tool is
+installed, and the names the transcription tool distorts. The `pos-opportunity` skill reads it first and passes what each agent needs.
 
 ## Who reads it
 
@@ -14,8 +14,7 @@ installed. The `pos-opportunity` skill reads it first and passes what each agent
 |---|---|
 | `pos-opportunity` | all of it: the personas (1), the sources of feedback (2), the events (3) |
 | `pos-prd` | the personas (1) for the first use case, the sources (2) for OBSERVE, the events (3) for the success criteria and the tracking of the specs |
-| `pos-meeting-notes` | the personas (1), to set `Persona` on the entry |
-| `pos-meeting-transcript` | the transcription tool (4); it asks the owner once and writes the answer there |
+| `pos-meeting-notes` | the personas (1), to set `Persona` on the entry; the transcription tool (4), when there is only a recording: it asks the owner once and writes the answer there; the transcript lexicon (5), which each correction of the owner completes |
 | `pos-roadmap-review` | the in-app reports row of the sources (2), when the Support module is not installed |
 | `prd-voc` | the personas (1) and the sources (2), in the order section 2 gives; the events (3) for the real usage of a function when the Support module is not installed |
 | `prd-pm`, `prd-tech`, `prd-gtm`, `prd-ux` | the personas (1) |
@@ -29,14 +28,15 @@ installed. The `pos-opportunity` skill reads it first and passes what each agent
    section that outgrows a screen moves to a reference file in `memory.dir`, listed in the memory
    index, and this page keeps a one-line pointer.
 2. **No customer, institution or person names.** Personas are archetypes, described by role. A
-   verbatim lives in the feedback base, never here.
+   verbatim lives in the feedback base, never here. The lexicon (5) is the one exception: it holds the
+   names of organisations and tools as they must be written, never what one of them said.
 3. **No secret.** No key, token or password. Name the variable or the file that holds it.
 4. **A thin section is honest.** "None" and "not known yet" are findings. A skill that reads an empty
    section says so and continues without inventing what it would have held.
 5. **Language.** Headings and table columns stay in English, so skills find them. Content is written
    in `product.team_language`.
 6. **Section names are a contract.** Skills cite sections by number and name. Keep them; add the
-   product's own sections after section 4.
+   product's own sections after section 5.
 
 ## The sections
 
@@ -46,6 +46,7 @@ installed. The `pos-opportunity` skill reads it first and passes what each agent
 | 2 | Where feedback lives | every source of what users say and do, in the order the Voice of Customer reads them, with the read-only way to query each |
 | 3 | Analytics events | the events that measure an opportunity's success criteria, and the ones that do not exist yet |
 | 4 | Transcription tool | where the local transcription tool is installed on the machine that runs it, and how it is run |
+| 5 | Transcript lexicon | the names and acronyms the transcription tool distorts, with the real name of each |
 
 ---
 
@@ -83,7 +84,7 @@ Guidance: every source of user signal, in the order the Voice of Customer reads 
 2. the feedback base, `databases.feedback` in the config (not copied here);
 3. the in-app reports: when the Support module is installed, its pivot's section 2 holds the
    read-only query, and this row points to it; otherwise write the store and the read-only query
-   here, without any column that identifies a user;
+   here, with the way to find the person and their organisation behind a report;
 4. the positioning and pain points of the Go-to-Market pivot, when `modules.gtm` is true: context,
    never a raw source; a verbatim taken from it is cited with its origin;
 5. the real usage in production, as soon as a subject touches an existing function: the database and
@@ -91,7 +92,8 @@ Guidance: every source of user signal, in the order the Voice of Customer reads 
    read by the method of `pos-user-activity-report` when the Support module is installed (its
    pivot's section 10 names the tables and the join key), otherwise from the events of section 3.
 Add the product's own (a support mailbox, a chat, a survey tool), by type, with how it is read.
-Mark the ones that hold personal data: their content is paraphrased, never copied with an identity.
+Mark the ones that hold personal data: an internal document keeps the person's name, organisation and
+link (collaboration rule 41), never an account or workspace ID; nothing public names them.
 -->
 
 | # | Source | How it is read (read only) | Personal data |
@@ -123,8 +125,8 @@ that are not tracked yet go in the second table, so the next PRD knows the gap.
 ## 4. Transcription tool
 
 <!--
-Guidance: filled by `pos-meeting-transcript` the first time it runs, from the owner's answer. One
-machine per block when the team transcribes on several.
+Guidance: filled by `pos-meeting-notes` the first time it transcribes a recording, from the owner's
+answer. One machine per block when the team transcribes on several.
 - Folder: where the tool is installed (it holds the virtual environment, the script, `input/` and
   `output/`).
 - Python: the interpreter inside the virtual environment.
@@ -143,6 +145,19 @@ Write "not installed" when the team has no local transcription.
 **System:**
 
 **Default model:**
+
+## 5. Transcript lexicon
+
+<!--
+Guidance: the transcription tool distorts proper names and acronyms. A form listed here is replaced by
+the real name, in the write-up and in the recap email. A form that is not listed is written as it is,
+never matched by resemblance to a customer or a CRM name. `pos-meeting-notes` adds each form the owner
+corrects, in the turn.
+-->
+
+| In the transcript | Real name | Corrected by the owner, or read from context |
+|---|---|---|
+| | | |
 
 ## Change log
 

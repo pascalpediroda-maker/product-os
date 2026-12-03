@@ -1,6 +1,6 @@
 # Product marketing context (GTM pivot)
 
-Skeleton version 2, maintained by `pos-gtm`.
+Skeleton version 3, maintained by `pos-gtm`.
 
 Copy this file to `<pivots.dir>/product_gtm_context.md` (by default
 `.claude/product/product_gtm_context.md`) and fill it before running a skill of the
@@ -21,10 +21,9 @@ owner before a meeting or a decision.
 
 | Reader | What it takes from here |
 |---|---|
-| `pos-gtm`, coach mode | the whole pivot; its state of play draws on section 1 and the sections the subject touches (for example 13 for a motion), the motions (13), the channels (12), the open pricing topics (15), the sources (appendix) |
-| `pos-gtm`, execute and campaign plan modes | the constraints it enforces on every output: confidentiality (16), voice and lexicon (7), verbatims (5), motions (13), moats by audience (4), pricing state (15), what the product covers (1), the channel anti-patterns (12), the positioning (9); the prospecting plan, the campaigns page and the claims reference (appendix) |
-| `pos-campaign` | the whole pivot: the persona sheets and the adoption profile (2), the verbatims (5), the voice, the lexicon and the cold-mail rules (7), the chain of work (9); the campaigns base, the sending tool, the sequence texts, the feature sheet and the claims reference (appendix) |
-| The persona avatars (built by `pos-gtm`) | the persona sheets and the adoption profile (2), the verbatims (5) |
+| `pos-gtm` | the whole pivot: the state and the motions (1, 13), the channels open today (12), the constraints it applies to every output: confidentiality (16), voice and lexicon (7), verbatims and their status (5), motions (13), moats by audience (4), price (15), what the product covers (1), channel anti-patterns (12), positioning (9); the sources (appendix) |
+| `pos-campaign` | the whole pivot: the persona sheets and the adoption profile (2), the verbatims (5), the voice, the lexicon and the cold-mail rules (7), the chain of work (9), the channels open today (12); the campaigns base, the sending tool, the sequence texts, the feature sheet and the claims reference (appendix) |
+| The persona sheets of the `avatar` agent (written by `pos-gtm`) | the persona sheets and the adoption profile (2), the verbatims (5) |
 | `pos-social-visual` | the personas (2), the pains (3), the voice (7), the proof points and how a figure is hedged (8), the posts base (appendix) |
 | The marketing library | everything a `product-marketing-context.md` holds: product, audience, pains, competition, language, objections, voice, proof, positioning |
 | The GTM perspective (`prd-gtm`, in `pos-discovery`) | positioning, personas, competition and pricing, when a product decision has a GTM side |
@@ -36,8 +35,8 @@ owner before a meeting or a decision.
 2. **Update trigger.** Every major GTM decision updates it in the same session: a motion switched on
    or off, a pricing change, an ICP extended, a competitor threat reclassified. At least every 30
    days otherwise.
-3. **Changelog.** Every update adds one dated line at the top of the appendix "Changelog": the
-   version, the sections changed, what changed, and the trigger. A wrong summary is fixed at the
+3. **Changelog.** Every update adds one dated line at the top of the changelog file the appendix
+   "Changelog" names: the version, the sections changed, what changed, and the trigger. A wrong summary is fixed at the
    source, here, never with a note elsewhere.
 
 ## Rules for everything below the separation line
@@ -67,20 +66,20 @@ owner before a meeting or a decision.
 | 2 | Target audience & decision-makers | the persona sheets (who, temperaments, what vexes them, their pains in their words, their SONCAS profile, what makes them reply or close), the adoption profile that crosses the personas, the personas and their GTM priority, the buyer matrix (who buys, who decides, who influences, at which tier), the anti-personas |
 | 3 | Problems, pain points, switching dynamics | the dominant pains ranked by recurrence, where prospects come from, what stops them switching |
 | 4 | Competitive landscape & differentiation | the categories of competitors and their threat, the structural moats and what is not a moat, which moats to put forward per audience, the argument against each alternative |
-| 5 | Customer language | the verbatims to reuse as they are, by theme |
+| 5 | Customer language | the verbatims by theme, each with its status: publishable, or not |
 | 6 | Objections & how to handle | each objection heard and the answer |
 | 7 | Brand voice | the voice principles, the tone per channel, the signature phrases, the words to avoid, the lexicon (their words, our words), the cold-mail rules learnt from real sends, and the owner's own voice when the owner writes in person |
 | 8 | Proof points | the proof available today, and the proof still to acquire |
-| 9 | Positioning & wedge | the tagline, the one-liner, the market context, the wedges and their beats along the chain, the core values and value axes, how the product delivers them per persona, the category |
+| 9 | Positioning & wedge | the tagline, the phrase that says what the product is for each place, the market context, the wedges and their beats along the chain, the core values and value axes, how the product delivers them per persona, the category |
 | 10 | Use cases | the flat list of use cases, and the ones deprioritised |
 | 11 | Buying journey & trigger events | the triggers per persona, the real sales cycle per tier, the seasonality |
-| 12 | Channels of acquisition | each channel with its status, and the anti-patterns that are never used |
+| 12 | Channels of acquisition | the channels open today, each channel with its status, and the anti-patterns that are never used |
 | 13 | Motions | each motion: target, vector, cycle, message, channel, pricing, status, KPI |
 | 14 | Account types & buying committees | per type of account: champion, user, buyer, blocker, cycle, strategy |
 | 15 | Pricing & packaging state | the owner's current pricing decision, the grid and what is published, the market signals, the open topics |
 | 16 | Compliance & trust | the trust assets today, the gaps, the confidentiality rule, the pre-sale trust signals |
 | Appendix | Canonical sources | where each detailed source and each GTM-only base lives |
-| Appendix | Changelog | one dated line per version |
+| Appendix | Changelog | where the changelog file lives |
 
 Sections 1 to 12 follow the structure the marketing library expects. Sections 13 to 16 extend it.
 
@@ -105,7 +104,9 @@ Guidance:
 - Scope along the chain of work: the stages of the user's work the product covers today, and the ones
   that are emerging.
 - Mission: what the product replaces (the status quo stack), across the whole scope.
-- What the product is not: the positioning commitment that is also a moat (section 4).
+- What the product is not: the positioning commitment that is also a moat (section 4). When the
+  product supports the customer's work, it never says it does that work in their place, even with
+  another verb (section 7).
 - Business model: the plans, their price and their terms, in a table. Say what is published and what
   is internal (section 15 holds the details).
 - Revenue target: the threshold that validates continuation, and the target that makes the product
@@ -150,8 +151,8 @@ an early adopter or of the majority.
 
 ### Persona sheets
 
-<!-- One subsection per persona that a message targets. These sheets feed the persona avatars
-(`.claude/agents/avatar-*.md`, built by `pos-gtm`). -->
+<!-- One subsection per persona that a message targets. The `avatar` agent of `pos-gtm` reads a sheet
+written from each one (`<memory.dir>/gtm/avatars/`). -->
 
 #### <!-- persona code and name -->
 
@@ -238,12 +239,20 @@ the narrative each audience needs. -->
 ## 5. Customer language
 
 <!--
-Verbatims to reuse as they are in copy, decks and posts, grouped by theme: the transversal pain, the
-frustration with the status quo, product validation, pricing signals, acquisition and trust. Each one
-word for word, in its language, with who said it and their persona. Name the sources (CRM notes, the
-feedback base, discovery calls). A skill never cites a verbatim that is not here or in the feedback
-base.
+Grouped by theme: the transversal pain, the frustration with the status quo, product validation,
+pricing signals, acquisition and trust. Each one word for word, in its language, with who said it and
+their persona. Name the sources (CRM notes, the feedback base, discovery calls). A skill never cites a
+verbatim that is not here or in the feedback base.
 -->
+
+### Publishable
+
+<!-- Only those the owner says the person agreed to, in the version they approved, with the signature
+they confirmed and where each one is used. Public copy takes its quotes here. -->
+
+### Not published
+
+<!-- The others, each with its status: quotable anonymised, 1:1 only, internal. -->
 
 ## 6. Objections & how to handle
 
@@ -258,7 +267,10 @@ base.
   credible to an expert audience), and the languages used per contact, never mixed in one message.
 - Tone per channel: the owner's personal account, the company account, outreach emails.
 - Signature words and phrases to use.
-- Words to avoid.
+- Words to avoid, with the reason. When the product supports the customer's work, they include every
+  phrase that claims to do it in their place ("we write it", "we engineer it"): the subject of the
+  verb that names the work is the reader or their team. The product helps, gives the frame, saves
+  time, raises quality.
 -->
 
 ### Their words, our words (lexicon)
@@ -307,8 +319,20 @@ owner does not write in person: the brand voice above applies.
 
 ### One-liner
 
-<!-- The validated one-liner, or the candidates to decide between, with what is wrong with the
-previous one. -->
+<!--
+A phrase that says what the product is gets chosen with the place it goes to, never on its own. A
+validated phrase for one place is not a candidate for another.
+-->
+
+| Place | What it must say | Validated phrase, date |
+|---|---|---|
+| Hero of a page | a benefit, written with the page | |
+| Profile, listing, directory | what the product is, naming the user's trade | |
+| Site title, search result | what the product is, in the words people search | |
+| Company page of a social network | | |
+| Mail signature | | |
+
+<!-- Then the abandoned candidates, each with the reason, so they are not proposed again. -->
 
 ### Market context
 
@@ -368,6 +392,14 @@ periods. -->
 
 ## 12. Channels of acquisition
 
+### Channels open today
+
+<!-- Dated. Which channel carries prospecting now, for which persona, with which cap; which channel is
+closed and the figures behind it. A skill reads it before any batch or plan: when it is more recent
+than a plan, it wins. -->
+
+### All channels
+
 <!-- To reassess regularly. Status: active, setup, not yet, killed. An activation channel is said to be
 activation, not acquisition. -->
 
@@ -375,7 +407,7 @@ activation, not acquisition. -->
 |---|---|---|
 | | | |
 
-**Non-negotiable anti-patterns:** <!-- the channels or practices never used, and the precedent that
+**Anti-patterns, never used:** <!-- the channels or practices never used, and the precedent that
 proves why. -->
 
 ## 13. Motions
@@ -455,7 +487,7 @@ agreement; generic descriptions only. Internal copies may. -->
 | Social visuals folder (scripts and outputs) and its reference carousel script | |
 | Content backlog | |
 | Company page editorial folder | |
-| GTM actions base | <!-- data source URL, if the product keeps one --> |
+| GTM actions base, or the owner's task list | <!-- data source URL, if the product keeps one; the filter that shows the GTM actions --> |
 | Posts base | <!-- data source URL, its title property, its status values, its account and axis properties --> |
 | Competitor watch pages, campaign pages | <!-- the parent pages in the team's shared base --> |
 | Prospecting master plan | <!-- the file under `<memory.dir>/gtm/` and its page under the campaigns page; its annexes (the sending strategy with its exclusion rules, the month plans) are child pages --> |
@@ -465,16 +497,19 @@ agreement; generic descriptions only. Internal copies may. -->
 | Contact pool | <!-- where the contacts to segment come from (an export of a former CRM, a list), and the sheet of the current segmentation; never a temp folder --> |
 | Sending tool | <!-- its name, its API base URL, where its key lives (an environment variable or the assistant's user-level memory, never this repository), its daily cap --> |
 | Address verification tools | <!-- names, where their keys live, the order they are used in --> |
-| LinkedIn scripts and browser profile | <!-- the product's scripts, if any (search profiles, invite, withdraw), and the user-level folder of the browser profile --> |
+| LinkedIn scripts and browser profile | <!-- the product's scripts in the repository, if any (search profiles, invite, read acceptances and replies, build the batch, send, withdraw), and the user-level folder of the browser profile --> |
 | Persona page | <!-- the page in the shared base that holds the long persona descriptions, if any --> |
-| Feature sheet | <!-- what each function of the product does today, in the reader's terms, to set against each pain --> |
+| Feature sheet | <!-- the living list of what each function of the product does today, in the reader's terms; updated at each release, read before any copy and before saying a function exists or does not --> |
 | Claims reference | <!-- the table of what each product figure may say, per scope, with its base; read before any figure in copy --> |
-| Persona avatars | `.claude/agents/avatar-*.md` |
+| Persona sheets of the `avatar` agent | `<memory.dir>/gtm/avatars/` |
 
 <!-- The CRM and the feedback base are `databases.crm` and `databases.feedback` in the product
 config, not copied here. -->
 
 ## Appendix: changelog
 
-<!-- One line per version, newest first: **vN, YYYY-MM-DD**: sections changed, what changed, the
-trigger. -->
+`<memory.dir>/gtm/pivot_changelog.md`, not read to act: this pivot is read in full at every launch, its
+history is not.
+
+<!-- In that file, one line per version, newest first: **vN, YYYY-MM-DD**: sections changed, what
+changed, the trigger. A pivot that still holds its changelog here moves it there, word for word. -->

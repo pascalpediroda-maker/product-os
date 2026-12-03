@@ -1,12 +1,16 @@
-# FO(E)CUSED: the page template of an opportunity
+> Annex of `pos-opportunity`: the FO(E)CUSED method, the structure of every opportunity page and of
+> every PRD in the roadmap base. Read in full before creating, filling or challenging a page of the
+> roadmap. `pos-prd`, `pos-roadmap-review` and `pos-meeting-notes` refer to it.
+
+# FO(E)CUSED: the method and the page of an opportunity
 
 FO(E)CUSED is the life cycle of an opportunity, from the problem to the specs. It combines
 *Discovery Discipline* by Tristan Charvillat and Rémi Guyot (Thiga) with Continuous Discovery by
 Teresa Torres, with an Explore step added before the claim.
 
 One opportunity is one entry of the roadmap base (`databases.roadmap`); its page body holds the four
-phases below. `pos-prd` writes into it; `pos-opportunity` may open it. The property names are those
-of the OS roadmap base (`pos-setup`, `references/bases/roadmap.md`).
+phases below. The property names are those of the OS roadmap base (`pos-setup`,
+`references/bases/roadmap.md`).
 
 ## The framework
 
@@ -27,13 +31,13 @@ It is structured in **four phases** in the page.
 
 ### Phase 1: PROBLEM DISCOVERY (Frame and Observe)
 
-**Goal:** understand and frame the problem BEFORE thinking of solutions.
+**Goal:** understand and frame the problem before thinking of solutions.
 
 #### FRAME
 
 - **Problem in one sentence:** concise, user-oriented, with a measurable impact. For example: "Account
   managers lose 2 hours a week copy-pasting their data between tools."
-- **Non-scope:** what we explicitly decide NOT to do in this iteration.
+- **Non-scope:** what we explicitly decide not to do in this iteration.
 - **PROJECT AMBITION:**
   - *Success criteria:* indicator, current level, target level. For example: "Completion rate of step
     2: 40% to 70%". The indicator is an event of the Discovery pivot, section 3, or a new event listed
@@ -99,6 +103,8 @@ It is structured in **four phases** in the page.
 #### EXECUTE (design)
 
 - Design discussions (the product's design system).
+- **Reference function** and **Gaps** (`existing-functions-inventory.md`, beside this file): two lines, as
+  soon as there is a screen or a journey.
 - Mock-up, wireframe, prototype. Every mockup follows `pos-mockup` (in `pos-build`); without
   `modules.build` that skill is missing, and it is said.
 - **Step and Stretch versions:** the minimal version and the ambitious one.
@@ -144,7 +150,10 @@ It is structured in **four phases** in the page.
 
 ## Roadmap properties to update by phase
 
-| Phase | `Status` | `Priority` |
+A priority is the owner's (rule 13): the column says what to propose, and it is written only once the
+owner has given it.
+
+| Phase | `Status` | `Priority` to propose |
 |---|---|---|
 | New opportunity | `Discovery` (or a later status when the work is further along), never `Unqualified` | empty, unless the owner gave one |
 | Problem discovery complete | `Discovery` | `NEXT` or `NOW` |
@@ -192,7 +201,7 @@ When someone wants to challenge a feature:
 
 - names a precise persona (not a generic "the user");
 - quantifies the impact (time, frequency, rate);
-- does NOT mention a solution.
+- does not mention a solution.
 
 **OBSERVE (verbatims):** passes when it has
 
@@ -221,18 +230,17 @@ When someone wants to challenge a feature:
 - **A new opportunity** is a new entry in `databases.roadmap`: `Name` = the problem, then the feature
   name once a solution is chosen; `Status` = the first working status of the method, `Discovery` (or
   a later one when the work is further along), never `Unqualified`, which is an entry nobody triaged;
-  `Priority` stays empty unless the owner gave one (the priority is the owner's call); the page body =
-  the skeleton below. Feedback entries that support it are linked through `Feedback & Insights`.
+  `Priority` stays empty unless the owner gave one; the page body = the skeleton below. Feedback entries that support it are linked through `Feedback & Insights`.
 - **An existing one** is fetched before any write, and only the sections of the current phase change.
 - The `pos-tool-conventions` skill of the core, its Notion reference, is read before the first call.
 
 ## Expected behaviour
 
-- **Always fetch** the roadmap page before answering about an existing feature.
-- **Never skip** a phase: no technical specs while the problem is not framed.
+- **Fetch the roadmap page** before answering about an existing feature.
+- **Never skip a phase:** no technical specs while the problem is not framed.
 - **Challenge systematically** the vague phrasings ("improve the UX", "make it simpler").
 - **Propose concrete phrasings** rather than lists of questions.
-- **Update the roadmap properties** when a step is crossed.
+- **Update the roadmap properties** when a step is crossed (a status; a priority, as said above).
 - **Answer in `product.team_language`.**
 - **Be direct and pragmatic:** cycles are short.
 
@@ -277,6 +285,8 @@ Launch tweet:
 - Screenshots: paste the captures of other tools here
 ## EXECUTE (design, mock-ups)
 - Design discussions (design system)
+- Reference function: (the existing function that does the same work: screen, component, route)
+- Gaps: (each with its reason)
 - Mock-up and prototype (or a wireframe when quick)
 - Trade-offs: Step and Stretch versions
 - Trade-offs: first user feedback on the UI and UX trials

@@ -23,13 +23,14 @@ after.
 Possible arguments: one pass only ("pass 1", "only the duplicates"), a scope (a `Theme`, a
 `Priority`). Without an argument: the three passes on the whole roadmap.
 
-Rule numbers refer to the collaboration rules of `pos-core`. They are not repeated here.
+"Rule N" is a collaboration rule of `pos-core`.
 
 ## What the skill does not do
 
-- No new opportunity and no framing (that is `pos-opportunity`, then `pos-prd`).
+- No new opportunity and no framing (that is `pos-opportunity`, with its FO(E)CUSED method:
+  `${CLAUDE_PLUGIN_ROOT}/skills/pos-opportunity/references/focused-method.md`).
 - No code, no fix backlog (that is `pos-bug-kill`, in `pos-support`).
-- No page deletion: the Notion connector cannot delete a page. A closed page is renamed (pass 3).
+- No page deletion, unless the owner asks for those exact pages. A closed page is renamed (pass 3).
 - **Never a parent / sub-item link** (`Parent item`, `Sub-item`) without the owner's agreement: a
   sub-item disappears from the views filtered on parents.
 
@@ -43,7 +44,7 @@ Rule numbers refer to the collaboration rules of `pos-core`. They are not repeat
    call.
 3. **The roadmap:** fetch its data source first, for its schema and its real values.
 4. **The state of production:** `git fetch origin`, then `origin/<git.main_branch>` (rule 30). When
-   `git.push_deploys` is false, what is live is read where the Release & Operations pivot says. A
+   `git.push_deploys` is false, what is live is read where the product says how it deploys. A
    branch or a working copy that is not pushed is not shipped.
 5. **Memory first:** the index (`memory.index`: the work marked in production, closed), the files in
    `memory.always`, and the files `routing.zones` lists for the zone of each entry.
@@ -79,20 +80,30 @@ List the entries whose `Status` and `Priority` contradict each other (`Released`
 outside `Released`, an empty `Status`...). These are corrections without judgement: they go into
 section 2 of the report, proposed as one block.
 
+Add to them every entry in `Unqualified` (proposed at `Discovery`) and every sub-item (`Parent item`
+filled), proposed at level 1 with its former parent cited in the body: a dependency is said by a
+mention.
+
 ## Pass 1: statuses against the code
 
 For each entry neither `Released` nor `Dropped`:
 
 1. **Read the page in full**, body included: the title alone does not say what is promised.
-2. Write in one sentence what the entry promises, as a function for the user.
+2. Write in one sentence what the entry promises, as a function for the user. A title "Subject:
+   complement" is one promise, the one the complement says: never cut it in two to declare a part
+   shipped. (An entry was proposed as shipped because the import in its title was live, while its
+   promise was what is drawn from the import.)
 3. **Look for the proof, memory first, code next:** the work marked in production in the index, the
    architecture memory, then `git log origin/<git.main_branch>` (keywords, fix backlog IDs cited)
-   and the code, **by what the function does, never by a button label**.
+   and the code, **by what the function does, never by a button label**. What lives in the database
+   (the AI assistant's suggestions, agent instructions) is read there, in a bounded SELECT, before any
+   verdict. Without that read the verdict is "undetermined", never "no work in progress".
 4. Verdict:
    - **Shipped:** a proof on `origin/<git.main_branch>` (a commit, a date, a file or a screen) →
-     `Released` / `DONE`. When `modules.gtm` is true, check too that the function has its line in the
-     dated product state of the Go-to-Market pivot, section 1; otherwise the line to add goes into
-     section 3 of the report, and is written with the rest after the owner's go;
+     `Released` / `DONE`. Check too that the function has its line in the list of what the product does
+     in production, when the product keeps one (a memory file, or the product state in section 1 of the
+     Go-to-Market pivot); otherwise the line to add goes into section 3 of the report, and is written
+     with the rest after the owner's go;
    - **Partly shipped:** say what is shipped and what remains → keep the status, or split it if the
      owner wants (a proposal only);
    - **Not shipped:** only after a search by the function in the memory AND the code ("not found" is
@@ -102,8 +113,10 @@ For each entry neither `Released` nor `Dropped`:
    `Released`.
 
 **Delegation:** beyond 20 entries, split them by `Theme` between agents running in parallel, in the
-background (rule 36). Each agent writes its verdicts and proofs into a scratchpad file and returns a
-report of three sentences at most, in plain words. The session itself checks each "Shipped" (the
+background (rule 36, `delegation.md` read first). One agent per zone; its brief names the memory files
+`routing.zones` lists for that zone, to read first, and allows a bounded SELECT (rule S15 of
+`pos-build`). Each agent writes its verdicts and proofs into a scratchpad file and returns a report of three
+sentences at most, in plain words. The session itself checks each "Shipped" (the
 commit exists on `origin/<git.main_branch>`) before putting it into the report (rule 37).
 
 ## Pass 2: re-prioritisations
@@ -127,7 +140,9 @@ entries, flag it: `NOW` is no longer a priority.
 ## Pass 3: duplicates
 
 Group the entries that promise the same thing: close titles, the same `Theme`, bodies that overlap,
-the same linked feedback entries. For each group:
+the same linked feedback entries. A duplicate has the same user, at the same moment, for the same goal:
+a shared gap is not enough. (Helping someone on their work, and onboarding them, were wrongly grouped.)
+A merge line says in one sentence which entry stays and which one closes, nothing else. For each group:
 
 - **Keep** the most advanced entry (status), the richest (body) and the most linked (signals).
 - **Carry** into the kept entry the `Feedback & Insights` relations of the others (read the existing
@@ -135,7 +150,7 @@ the same linked feedback entries. For each group:
 - **Close** the others: rename them "⚠️ DUPLICATE → <title of the kept entry>", `Status` =
   `Dropped`, `Priority` = `Dropped`, a mention of the kept entry at the top of the body.
 - **Complementary, not duplicates** (two faces of one subject, such as the buyer's side and the end
-  user's side): keep them separate, propose a cross mention. Never a parent link.
+  user's side): keep them separate and propose nothing, not even a cross mention. Never a parent link.
 
 ## The report (before any write to the roadmap)
 
@@ -149,7 +164,8 @@ not an entry of the base. Every line is **numbered continuously** so the owner a
    memory) · confidence.
 4. **Re-prioritisations:** # · entry · current → proposed · reason (objective, demand, age, effort).
 5. **Duplicates:** # · group · to keep · to close · what moves.
-6. **Undetermined:** what is missing to decide.
+6. **Undetermined:** only what prevents settling a status or a priority and that the owner can lift, with
+   the question to ask. A finding that changes nothing is not written.
 
 Message to the owner: the status first ("Report ready: N changes proposed"), the page's link, the two
 or three changes that matter most, one line each, then one single request: "answer by numbers". No

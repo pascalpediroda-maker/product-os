@@ -16,8 +16,8 @@ description: >
 A strategy toolbox. Four canonical lenses, wired together, that produce **one one-pager**. Not
 everything is run every time: route by the question (Step 0).
 
-Called by `pos-opportunity` when the subject is a whole new app: this skill runs on the whole app,
-then `pos-prd` frames the V0.1 scope.
+Recommended by `pos-opportunity` when the subject is a whole new app: this skill runs on the whole
+app, then `pos-prd` frames the V0.1 scope.
 
 ## What it produces
 
