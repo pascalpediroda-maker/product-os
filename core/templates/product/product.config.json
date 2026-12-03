@@ -39,7 +39,8 @@
         "require": [],
         "min_reads": 2
       }
-    }
+    },
+    "areas": []
   },
   "pivots": {
     "dir": ".claude/product",

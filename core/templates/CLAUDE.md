@@ -12,15 +12,17 @@ this file refers to its keys by name.
 Two rule files of the core plugin apply to all work here. They are not copied into this file,
 because a rule lives in one place:
 
-- `rules/collaboration.md`: how the owner and the assistant work together: reading before acting,
-  verifying before asserting, deciding and owning, scope, reporting, git and releases, client data,
-  delegation, writing for others, housekeeping.
+- `rules/`, indexed by `rules/collaboration.md`: how the owner and the assistant work together, 49
+  numbered rules in one file per use (engineering, release, delegation, client data, writing...), each
+  read before the work it governs.
 - `rules/principles.md`: the working principles, and the rungs (a written rule that is broken again
   becomes a gate, then a hook or a test).
 
-They reach every session through the core's `session-rules` hook, which injects a digest at session
-start, built from the product config: where a deferred bug goes, who pushes, where memory is read,
-and the path of the two files.
+They reach every session through the core's `session-rules` hook, which injects at session start a
+digest built from the product config (where a deferred bug goes, who pushes, where memory is read),
+the short forms of the rules, and the file to read before each kind of work. Conventions of one code
+area go to `.claude/rules/`, with the paths they cover: Claude Code loads them by itself when such a
+file is opened, so they are not repeated here.
 
 The product's own rules are below the separation line. Where one of them changes an OS rule, it is
 recorded under "Product OS: standing choices of the owner", naming the rule it changes, and it wins

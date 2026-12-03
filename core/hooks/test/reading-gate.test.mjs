@@ -677,3 +677,32 @@ describe('reading gate: the rules of the OS', () => {
     assert.equal(s.tool('Bash', { command: 'git push' }).json, null);
   });
 });
+
+describe('reading gate: code areas', () => {
+  const areas = [{ name: 'Billing', match: ['/src/billing/'], require: ['archi-billing.md'] }, { name: 'Ghost', match: ['/src/ghost/'], require: ['ghost.md'] }];
+  const withAreas = () => { const c = config({ skills: {} }); c.reading_gate.areas = areas; return c; };
+  const file = (p, rel) => ({ file_path: join(p.root, ...rel.split('/')) });
+
+  test('touching an area, by any tool, waits for its memory; then it opens', () => {
+    const p = makeProduct({ config: withAreas(), memory: MEMORY });
+    const s = session(p);
+    for (const [tool, input] of [
+      ['Read', file(p, 'src/billing/a.ts')], ['Edit', file(p, 'src/billing/a.ts')], ['Write', file(p, 'src/billing/new.ts')],
+      ['Grep', { pattern: 'x', path: join(p.root, 'src', 'billing') }], ['Bash', { command: 'cat src/billing/a.ts' }],
+    ]) assert.equal(decisionOf(s.tool(tool, input)), 'deny', tool);
+    assert.match(reasonOf(s.tool('Read', file(p, 'src/billing/a.ts'))), /Billing[\s\S]*archi-billing\.md/);
+    s.read(p.mem('archi-billing.md'));
+    assert.equal(s.tool('Edit', file(p, 'src/billing/a.ts')).json, null);
+    assert.equal(s.tool('Bash', { command: 'cat src/billing/a.ts' }).json, null);
+  });
+
+  test('other code, memory, a path quoted in a heredoc and a missing memory file never block', () => {
+    const p = makeProduct({ config: withAreas(), memory: MEMORY });
+    const s = session(p);
+    assert.equal(s.tool('Read', file(p, 'src/search/a.ts')).json, null);
+    assert.equal(s.tool('Read', file(p, 'src/rebilling/a.ts')).json, null);
+    assert.equal(s.tool('Edit', { file_path: p.mem('archi-billing.md') }).json, null);
+    assert.equal(s.tool('Bash', { command: "cat > n.md <<'EOF'\nsee src/billing/a.ts\nEOF\nls" }).json, null);
+    assert.equal(s.tool('Read', file(p, 'src/ghost/a.ts')).json, null);
+  });
+});

@@ -18,6 +18,10 @@
 // skill have actually been read. Read, Grep and Glob stay open, so the only way
 // through the gate is to do the reading.
 //
+// A second lock does the same for code. `reading_gate.areas` ties a code path to the memory
+// that describes it: touching that path (reading it included) waits for that memory. A
+// session in no skill at all used to change a subsystem it had never read about.
+//
 // What counts, and why:
 // - The required set is `memory.always` plus the skill's `require`, as the config
 //   names them. An earlier version counted "any two files under the memory
@@ -576,23 +580,76 @@ function enforceCommand({ input, config, root, sid, where }) {
   }
 }
 
+// Code paths whose memory must be read before they are touched, whatever the skill.
+// Returns true when the action was refused.
+function enforceAreas({ input, config, root, sid, where }) {
+  const areas = Array.isArray(config.reading_gate?.areas) ? config.reading_gate.areas : [];
+  if (!areas.length) return false;
+  const tool = String(input.tool_name ?? '');
+  const ti = input.tool_input ?? {};
+  const flat = (p) => String(p ?? '').replace(/\\/g, '/').toLowerCase();
+  const target = isShell(tool)
+    ? flat(bareCommand(ti.command))
+    : [ti.file_path, ti.notebook_path, ti.path, ti.glob].filter((p) => typeof p === 'string').map((p) => `${flat(p)}/`).join(' ');
+  if (!target) return false;
+  // Memory, plans and rules talk ABOUT code; a fragment counts from the start of a path part.
+  const hit = (fragment) => {
+    const f = flat(fragment).replace(/^\//, '');
+    if (!f) return false;
+    const escaped = f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(^|[\\s:"'=/(])${escaped}`).test(target);
+  };
+  if (!isShell(tool) && /\/\.claude\//.test(target)) return false;
+  const { absDirs, rootDirs } = layout(config, root);
+  const reads = readsOf(sid);
+  const touched = [];
+  const missing = new Map();
+  for (const a of areas) {
+    if (!a || typeof a !== 'object' || !asList(a.match).some(hit)) continue;
+    for (const name of asList(a.require)) {
+      const entry = requiredEntry(name, absDirs);
+      if (!entry || entry.problem) continue;
+      let isFile = false;
+      try { isFile = statSync(entry.abs).isFile(); } catch { /* missing: it can never be read */ }
+      const key = isFile ? classify(pathForms(entry.abs), rootDirs) : null;
+      if (!key || reads.has(key)) continue;
+      missing.set(key, entry);
+      const label = String(a.name ?? asList(a.match)[0]);
+      if (!touched.includes(label)) touched.push(label);
+    }
+  }
+  if (!missing.size) return false;
+  log(`${where} DENIED area=${touched.join('|')} unread=${missing.size}`);
+  emit({
+    hookEventName: 'PreToolUse',
+    permissionDecision: 'deny',
+    permissionDecisionReason: [
+      `AREA GATE: this touches ${touched.join(', ')}, and the memory that describes it has not been read in this session. Read to the end, then retry:`,
+      ...[...missing.values()].map(bullet),
+      'The table is reading_gate.areas in the product config: correct it when a path is missing or wrong.',
+    ].join('\n'),
+  });
+  return true;
+}
+
 function enforce(ctx) {
   const { input, config, sid, where } = ctx;
   const tool = String(input.tool_name ?? '');
   const reading = READING_TOOLS.has(tool);
+  const others = () => { if (!enforceAreas(ctx) && isShell(tool)) enforceCommand(ctx); };
   const gate = loadGate(sid, config, where);
   if (!gate) {
-    if (isShell(tool)) enforceCommand(ctx);
-    else if (!reading) log(`${where} allowed: no armed gate`);
+    if (!reading) log(`${where} no armed gate`);
+    others();
     return;
   }
-  if (reading && !(gate.holdPlans && inPlans(input.tool_input ?? {}))) return;
+  if (reading && !(gate.holdPlans && inPlans(input.tool_input ?? {}))) { others(); return; }
   const reads = readsOf(sid);
   const missing = gate.required.filter((r) => !reads.has(r.key));
   const remaining = Math.max(gate.minReads - reads.size, missing.length);
   if (remaining <= 0) {
     log(`${where} allowed: gate for /${gate.skill} satisfied`);
-    if (isShell(tool)) enforceCommand(ctx);
+    others();
     return;
   }
 

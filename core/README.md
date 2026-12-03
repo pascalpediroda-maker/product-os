@@ -18,9 +18,10 @@ It guarantees three things:
 | Product config | `templates/product/product.config.json` | the product, its modules and libraries, the memory routing table, the reading gate, the database IDs |
 | Domain pivot | `templates/product/product_domain_context.md` | the domain written once: glossary, phases, judges' criteria, how a unit lives in the product, coverage, ground truth |
 | Memory templates | `templates/CLAUDE.md`, `templates/memory/` | where knowledge lives, the index, the shape of an architecture file and a reference file |
-| Rules | `rules/collaboration.md`, `rules/principles.md` | how the owner and the assistant work together, and the rungs a broken rule climbs |
-| Session rules | `hooks/session-rules.mjs` | at session start, injects a digest of the rules built from the config (where a deferred bug goes, who pushes, where memory is read), whatever the product's own CLAUDE.md says |
-| Reading gate | `hooks/reading-gate.mjs` | a gated skill cannot run a shell or write a file before it has read the files the config requires |
+| Rules | `rules/` | how the owner and the assistant work together: 49 numbered rules, one file per use, the index in `collaboration.md`; `digest.md`, their short forms, in context in every session; `principles.md`, the working principles and the rungs a broken rule climbs; `required.json`, which rules a skill or a command needs read first |
+| Session rules | `hooks/session-rules.mjs` | at session start, injects a digest built from the config (where a deferred bug goes, who pushes, where memory is read), then the short forms of the rules and the file to read before each kind of work, whatever the product's own CLAUDE.md says |
+| Reading gate | `hooks/reading-gate.mjs` | a gated skill, called or typed, cannot run a shell, query the database, write a file, launch an agent or open a handoff before it has read, to the end, the files the config and the OS require; a code area waits for the memory that describes it; a push waits for the release rules |
+| Command guard | `hooks/guard-commands.mjs` | refuses the gestures that already cost an incident: staging everything, killing a runtime by name, an agent in the foreground |
 | Guards | `hooks/guard-destructive-git.mjs`, `hooks/guard-destructive-delete.mjs` | ask before commands that destroy work: reset to the remote, force push, worktree or branch removal, recursive deletes, a push that deploys |
 | `pos-setup` | `skills/pos-setup/` | the first skill a new product runs: templates in place, an existing CLAUDE.md reconciled with the OS rules, the connectors it needs (Notion, Supabase, Amplitude, Gmail, Easypanel) created, signed in with least privilege and tested, credentials kept out of the repository, the config filled |
 | `pos-guide` | `skills/pos-guide/` | the tour for this product: which skill to start a session with, what each calls, the agents by trade, where to begin, with one recommendation. Its catalog (`references/catalog.md`) maps every skill and agent of the OS, installed or planned; a plugin that ships updates it in the same commit |
@@ -68,7 +69,9 @@ One file, read by the hooks and by every skill. Strict JSON: no comments.
 | `memory.index` | the index file inside `memory.dir` |
 | `memory.always` | files every gated skill must read, whatever the zone. A bare name resolves under `memory.dir`; a name prefixed `pivot:` (for example `pivot:product_domain_context.md`) resolves under `pivots.dir`, and the same holds in `reading_gate.skills.<skill>.require` |
 | `routing.zones.<zone>` | the memory files a zone requires. This table is what lets a session load only what the request needs |
-| `reading_gate.skills.<skill>.require` | files that skill must read before it may run a shell or write a file, on top of `memory.always` |
+| `reading_gate.skills.<skill>.require` | files that skill must read to the end before it may act, on top of `memory.always` and of the rules `rules/required.json` names for an OS skill |
+| `reading_gate.skills.<skill>.hold_plans` | `false` lets that skill open a handoff of `.claude/plans/` before its readings. Any other value, or none: the handoff waits |
+| `reading_gate.areas` | optional list of `{ "name", "match": [path fragments], "require": [memory files] }`: touching a path that contains a fragment (reading included, the shell included) waits for those files, in any session, whatever the skill. The same names as `require` above |
 | `reading_gate.skills.<skill>.min_reads` | minimum number of distinct files read, memory and pivots together. Every named file is required whatever this number; it only raises the floor above them |
 | `reading_gate.stale_hours` | an armed gate older than this is ignored (default 6) |
 | `pivots.dir` | where the per-function pivot files and this config live |
@@ -79,7 +82,7 @@ One file, read by the hooks and by every skill. Strict JSON: no comments.
 | `build.test_auth_state` | the saved session state of the test account, relative to the repository, written by the test setup of Build pivot section 10; read by the `pos-mockup` scripts to open the real pages signed in. Asked by `pos-setup` when `modules.build` is true. Empty: no snapshot of a signed-in page, and the skill says so |
 | `git.main_branch`, `git.push_deploys` | when `push_deploys` is true (the default when the key is missing), a push to `main_branch` ships to production: the git guard asks before it, and it only happens on an explicit go |
 
-A skill that is not listed under `reading_gate.skills` is not gated.
+A skill that is listed neither under `reading_gate.skills` nor in `rules/required.json` is not gated.
 
 **Function pivots.** Each function plugin has one pivot, named `<pivots.dir>/product_<module>_context.md`, where `<module>` is its key under `modules`: `product_support_context.md`, `product_release_ops_context.md`, `product_discovery_context.md`, and so on. The plugin ships it as a template with the same separation line.
 
@@ -87,6 +90,8 @@ A skill that is not listed under `reading_gate.skills` is not gated.
 
 - **The OS rules reach every session.** At the start of a new, cleared or compacted session, the session-rules hook injects a digest built from the config. Where the product's CLAUDE.md says otherwise on a subject the config settles (a deferred bug, a push, memory), the OS rule applies and the session names the conflict once; a choice the owner recorded in CLAUDE.md under "Product OS: standing choices of the owner" wins, and the owner's word in the conversation wins over everything. Without a config, the hook says only, and only if the repository enabled the core in its own settings, that the OS is not set up and that `pos-setup` is next.
 - **The reading gate needs the config.** Without `.claude/product/product.config.json`, or with an unknown `schema_version`, it does nothing and logs why.
+- **A file counts once it is read to the end, for the whole session.** A first page is not a reading. A file read for one skill is not asked again by the next one.
+- **The command guard needs the config too:** it enforces the OS's habits, and a repository that did not adopt them keeps its own.
 - **The guards protect everywhere.** The destructive git rules and the delete guard apply with or without a config. The config only refines them: `git.main_branch` names the protected branch, and the confirmation before a push to it applies when `git.push_deploys` is true.
 - **A read counts wherever the work happens.** A file read in any worktree of the same repository counts, matched by its path relative to `memory.dir` or `pivots.dir`. A file read in another repository does not.
 - **A required file that does not exist is dropped and named**, rather than locking the session with no way out.
