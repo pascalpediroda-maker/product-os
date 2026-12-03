@@ -40,6 +40,7 @@ describe('the marketplace as a whole', () => {
 
   test('every link and every file of this plugin that a text names exists', () => {
     for (const f of files) {
+      if (short(f).includes('/templates/')) continue; // examples to fill
       const plugin = join(ROOT, short(f).split('/')[0]);
       const text = read(f).replace(/```[\s\S]*?```/g, '');
       for (const [, target] of text.matchAll(/\]\(((?!https?:|#|mailto:)[^)#\s]+)(?:#[^)]*)?\)/g)) {
